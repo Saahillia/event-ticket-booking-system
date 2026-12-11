@@ -19,7 +19,7 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
 
     super({
       adapter,
-      log: ['error', 'warn'],
+      log: [],
     });
 
     this.pool = pool;

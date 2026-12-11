@@ -5,17 +5,22 @@
 project files visible in this checkout. The PDF is intentionally git-ignored;
 its durable requirements are summarized in
 [assessment traceability](../requirements/assessment-traceability.md).
-**Verification level:** Static inspection only. No tests, builds, lint, type
-checks, database operations, or UI interaction were run for this audit.
+**Verification level:** Static inspection plus Phase 2 unit, mocked HTTP/UI,
+rate-limit E2E, lint, typecheck, build, and P1/P2 PostgreSQL integration
+results recorded in the [implementation plan](implementation-plan.md). No
+coverage report, dependency vulnerability scan, penetration test, or complete
+browser journey was run. `pnpm peers check` identified an existing
+`@nestjs/jwt`/NestJS 12 peer-range mismatch that remains a pre-production item.
 
 ## Executive result
 
 The repository is a documented project foundation, not a completed booking
-system. The core assessment requirements are mostly represented in planning
-documents, but the API and SPA currently contain only health/foundation screens.
-No event, authentication, persistence, or booking product flow is implemented.
-The current implementation status is recorded below so future contributors do
-not mistake the planned architecture for delivered behavior.
+system. P1-01 persistence and P2-01 authentication are verified together in
+the current P2 worktree; the original uncommitted P1 worktree remains intact.
+Product event and booking flows and routed frontend journeys remain absent.
+Auth-route rate limiting is implemented but single-process only. The current
+implementation status is recorded below so
+future contributors do not mistake planned work for delivered behavior.
 
 ## PDF requirement status
 
@@ -24,25 +29,25 @@ checkout. Documentation of a target design alone is “documented/planned.”
 
 | PDF area / requirement | Status | Repository evidence and gap |
 |---|---|---|
-| Objective: full-stack event booking with API, database, frontend, tests, modern workflow | Partial | Separate NestJS and React foundations exist; no product use case or database-backed API exists. |
-| Allowed backend technology and persistent database | Partial | Node/TypeScript/NestJS, PostgreSQL, Prisma are selected; no Prisma schema, migration, client wiring, or normal API database access exists. |
-| Register and log in; token authentication | Not implemented | No auth module, user model, password hashing, token issuance/verification, or auth UI. |
-| Admin-only create/update/delete event | Not implemented | No event routes, event model, role guard, or admin UI. |
-| Upcoming event listing and search by name, venue, category, dates, price | Not implemented | No event API, filters, pagination, or discovery UI. Public versus protected read access remains an explicit decision because the PDF labels event routes “Protected” while not specifying read authorization separately. |
-| Event ID/code/name/venue/category/date-time/price/inventory; unique event code | Not implemented | Fields and uniqueness are described conceptually only; no persistence constraint or endpoint behavior. |
-| Book tickets; admin adds seats | Not implemented | No booking or inventory API and no authorization. |
-| User booking list and owner cancellation before start, once only | Not implemented | No booking data/state transition or UI. |
+| Objective: full-stack event booking with API, database, frontend, tests, modern workflow | Partial | Separate NestJS and React foundations plus PostgreSQL-backed auth exist; event discovery, booking, and end-to-end user journeys are not implemented. |
+| Allowed backend technology and persistent database | Partial | Node/TypeScript/NestJS, PostgreSQL, and Prisma are selected. The P1 schema/migration and seven PostgreSQL integration tests are present and pass on this branch; auth persistence has four additional real-database tests. |
+| Register and log in; token authentication | Partial | Auth routes, Argon2id hashing, JWT verification/role guards, configurable per-IP auth limits, and reusable forms pass unit, mocked HTTP, UI, PostgreSQL, and rate-limit E2E tests. Forms are not routed or connected to an API/session client. |
+| Admin-only create/update/delete event | Not implemented | Event persistence and role guards exist, but no event routes or admin UI are implemented. |
+| Upcoming event listing and search by name, venue, category, dates, price | Not implemented | No event API, filters, pagination, or discovery UI. ADR-002 resolves read access as public; mutating operations require authentication. |
+| Event ID/code/name/venue/category/date-time/price/inventory; unique event code | Partial persistence foundation | P1 schema and PostgreSQL constraints are integrated and verified; event API behavior is absent. |
+| Book tickets; admin adds seats | Not implemented | No booking or inventory API. Auth role guards exist, but no business route uses them. |
+| User booking list and owner cancellation before start, once only | Not implemented | A `Booking` persistence model exists, but no booking state-transition behavior or UI is implemented. |
 | Ticket input whole number >= 1, <= inventory; rejected operation leaves inventory unchanged | Not implemented | No domain or database behavior. |
 | Reject booking after event start | Not implemented | No time-aware use case or clock boundary. |
-| Store booking user/event/count/booking time/status and price-time total | Not implemented | Conceptual model mentions price snapshots, but no schema or behavior. |
-| Concurrent bookings never oversell; cancellation returns inventory exactly once | Not implemented | Transaction design is planned; no PostgreSQL-backed tests or transaction implementation. |
+| Store booking user/event/count/booking time/status and price-time total | Partial persistence foundation | Prisma schema and verified migration persist these fields and price snapshots; no booking use case writes or reads them yet. |
+| Concurrent bookings never oversell; cancellation returns inventory exactly once | Not implemented | Transaction design is documented; no booking transaction implementation or concurrency tests. |
 | React SPA using HTML5, CSS3, Tailwind, React | Partial | React/Vite/Tailwind starter screen exists. No functional SPA routes or booking workflow. |
 | Registration/login, event dashboard/search, booking controls, My Bookings/cancel, admin forms | Not implemented | `frontend/src/App.tsx` is a static foundation/coming-soon screen. |
 | Responsive, visually appealing, clear UX | Partial | Basic responsive Tailwind classes appear on the placeholder. Product accessibility/responsive behavior has not been reviewed or verified. |
-| TDD with Red-Green-Refactor, especially backend | Partial / unverified | Starter unit and HTTP health tests exist. No feature behavior tests. Git worktree has no tracked project files in the inspected status, so a Red-Green-Refactor commit history is not evidenced here. Do not claim the required history until genuine commits demonstrate it. |
-| High meaningful test coverage | Not met yet | Tests cover only health response and basic frontend placeholder rendering; no business, PostgreSQL, concurrency, or user-journey tests. No coverage check was run. |
+| TDD with Red-Green-Refactor, especially backend | Partial / unverified | P2-01 focused auth tests and P1-01 PostgreSQL integration tests exist and pass; commit history must be assessed from actual commits. Do not claim a test-first history without evidence. |
+| High meaningful test coverage | Not met yet | Auth unit/mock/UI tests and P1 persistence constraint/readiness tests pass, but there are no event/booking, inventory-concurrency, or complete user-journey tests. No coverage check was run. |
 | Clean/maintainable code and documentation | Foundation present | Architecture, learning, security, status, and workflow docs are substantial. Product code is too small to assess maintainability beyond the starter boundary. |
-| Frequent descriptive commits | Unverified | No project history was established by this static review; current files appear untracked. Never fabricate history. |
+| Frequent descriptive commits | Unverified | The repository has a foundation commit and Phase 2 feature work; this short history does not establish a long-term commit cadence. Never fabricate history. |
 | README project/setup/screenshots/My AI Usage | Partial | Project and local setup notes plus mandatory heading exist. No final product screenshots; AI section is a truthful instruction, not a completed personal reflection. |
 | Test report | Not delivered | No report file; none should be written until the relevant suite has actually run. |
 | Complete original AI exports in root `prompts/` | Not delivered / must be maintained | No `prompts/` directory was present in the inspected file list. Export each actual session in the tool's original format; never reconstruct a transcript from memory. |
@@ -55,10 +60,10 @@ checkout. Documentation of a target design alone is “documented/planned.”
 | Area | Present | Current responsibility / review |
 |---|---|---|
 | Root workspace | `package.json`, `pnpm-workspace.yaml`, lockfile, `.nvmrc` | pnpm workspace with distinct `backend/` and `frontend/` packages; consistent with the monorepo and separate-app requirement. |
-| Backend | `backend/src/main.ts`, `app.module.ts`, `app.controller.ts`, `app.service.ts` | NestJS Express application, `/api` prefix, global DTO validation pipe configuration, configured CORS origin, and process health route. No domain module or persistence boundary. |
-| Backend tests | controller spec and one health e2e spec | Useful smoke coverage only. E2E test creates the Nest app but does not exercise a real database. |
-| Frontend | `frontend/src/App.tsx`, `main.tsx`, CSS, Vite config | One responsive placeholder screen and one rendering test; no router, API client, feature modules, auth/session behavior, or forms. |
-| Database/local services | `docker-compose.yml`, environment templates | Local PostgreSQL service is described. Prisma dependencies exist, but no schema/config/migrations in repository file list. Do not expose local default credentials or use Compose unchanged in production. |
+| Backend | `backend/src/main.ts`, app/auth/users modules, Prisma boundary | NestJS Express application with global DTO validation, configured CORS, liveness/readiness, registration/login, Argon2id, JWT/role guards, Prisma-backed users, and the P1 migration. |
+| Backend tests | Unit specs, mocked HTTP E2E specs, and PostgreSQL integration specs | Phase 2 unit, HTTP/UI, rate-limit, and 11 PostgreSQL migration/constraint/readiness/auth-persistence tests pass on this branch. |
+| Frontend | `frontend/src/App.tsx`, auth forms, test setup, CSS, Vite config | Static placeholder plus accessible login/register form components and UI tests. No router, API client, or session wiring. |
+| Database/local services | Prisma schema/config/migration and guarded test harness; Compose templates | P1 migration and test harness are integrated and verified here; the original P1 worktree remains preserved. Do not expose local credentials or use local Compose unchanged in production. |
 | Architecture and requirements | `docs/architecture`, `docs/requirements`, ADR | Useful conceptual architecture and requirements. Diagrams are labeled as target/conceptual in places; keep this distinction as implementation evolves. |
 | Security/process docs | `docs/security`, `AGENTS.md`, `.github/copilot-instructions.md` | Strong baseline and AI/developer guidance are present. Operational controls remain design requirements, not implemented controls. |
 | Learning and roadmap | `docs/learning`, `docs/development/roadmap.md` | Beginner-first learning workflow and milestones are documented. Ensure learner explanations do not become a reason to misreport unverified behavior. |
@@ -66,9 +71,10 @@ checkout. Documentation of a target design alone is “documented/planned.”
 ## Architecture and design assessment
 
 The detailed security control inventory is in the
-[security readiness audit](../security/security-readiness-audit.md). In brief,
-JWT, authentication, password hashing, authorization, and rate limiting are
-not implemented; the current API only has a health route.
+[security readiness audit](../security/security-readiness-audit.md). P2-01
+implements and verifies auth behavior at unit/mock/UI and PostgreSQL
+boundaries. P2-02 auth-route rate limiting is verified. Event/booking
+authorization use cases and production controls remain absent.
 
 ### Sound foundations
 
@@ -86,15 +92,17 @@ not implemented; the current API only has a health route.
 
 ### Important design choices still open
 
-1. Resolve whether event listing/search are public or authenticated, since the
-   assessment's “Protected” heading is ambiguous. Preserve this as a recorded
-   decision before implementing those routes.
-2. Choose event-code normalization and case sensitivity, pagination contract,
-   event category policy, event timezone entry/display behavior, and precise
-   event delete/archive semantics. Existing product docs identify these as
-   open or planned.
-3. Choose token storage, CSRF posture if cookies are used, logout/revocation,
-   admin bootstrap, and rate-limit policy before authentication is exposed.
+1. Follow ADR-002's decision that event listing/search are public and
+   mutating operations require authentication; the assessment's “Protected”
+   heading ambiguity is documented.
+2. ADR-002 records event-code normalization, event categories, UTC storage,
+   currency/price representation, and archive semantics. Confirm remaining
+   search-pagination and event-timezone entry details in the LLD before those
+   contracts are implemented.
+3. ADR-002 records in-memory bearer token storage, controlled admin bootstrap,
+   and P2-02 auth rate-limit policy. P2-01/P2-02 implement auth APIs, guards,
+   seed configuration, and single-process auth throttling. Production shared
+   limiter storage and logout/revocation remain open.
 4. Specify transaction/locking strategy and database constraints in a booking
    LLD before implementation. Prove oversell and one-time restoration behavior
    with real PostgreSQL integration tests.
@@ -104,11 +112,10 @@ not implemented; the current API only has a health route.
 
 ### Prioritized recommendations
 
-**P0 — before feature implementation:** resolve assessment/product conflicts;
-keep the requirement/status matrix current; write the event/booking persistence
-LLD; decide admin provisioning and auth storage; specify event deletion/history,
-time-zone, event code, and public-read behavior. Establish a test-first vertical
-slice with a real failing test and appropriate PostgreSQL test boundary.
+**P0 — before dependent feature implementation:** keep the requirement/status
+matrix current; preserve the original P1 worktree; then write the
+event/booking persistence LLD and establish each slice's PostgreSQL test
+boundary.
 
 **P1 — during feature delivery:** implement DTO allowlists and bounded
 validation; database uniqueness/foreign-key/check constraints; atomic
@@ -132,7 +139,10 @@ a new requirement is documented and agreed.
 
 Update this review when a major milestone is delivered or before submission.
 Change an item to implemented only when code and appropriate verification
-support the claim. Record exact test commands/results in the test report or
-relevant status document; this audit itself does not certify behavior. Keep the
-PDF-derived requirements in sync with any approved scope decision and never
-replace missing AI exports with reconstructed text.
+support the claim. Auth behavior and rate limiting are verified at the
+unit/mock/UI, HTTP, and isolated PostgreSQL boundaries stated above. This
+audit does not certify dependency safety, environment secrecy, network
+exposure, or production configuration. Record exact test commands/results in
+the test report or relevant status document. Keep PDF-derived requirements in
+sync with approved decisions and never replace missing AI exports with
+reconstructed text.

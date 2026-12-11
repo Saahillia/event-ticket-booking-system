@@ -96,6 +96,13 @@ keep it out of logs, error responses, screenshots, and AI prompts.
 - Return HTTP `429` and a suitable `Retry-After` value. Avoid responses that
   reveal account existence. Consider both source network and account-level
   signals without enabling trivial account-lockout denial of service.
+- The current auth API defaults to 5 registration and 10 login requests per
+  15 minutes per client IP, with validated environment overrides. Its
+  process-local store is not a production multi-instance limit; use shared
+  storage and trusted proxy configuration before production exposure.
+- The Express API caps parsed JSON request bodies at 100 KiB. Preserve
+  endpoint-specific limits for future routes rather than relying on this cap
+  as the only input validation.
 - Bound pagination, query complexity, body sizes, and expensive search work.
   Add monitoring for limit trips and tune against legitimate traffic.
 

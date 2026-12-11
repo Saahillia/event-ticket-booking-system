@@ -1,8 +1,11 @@
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { AppModule } from './app.module.js';
+import { AppService } from './app.service.js';
+import { configureJsonBodyParser } from './http/json-body-parser.js';
 
 const envFilePath = fileURLToPath(new URL('../.env', import.meta.url));
 
@@ -11,7 +14,13 @@ if (existsSync(envFilePath)) {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+  });
+  app.set('trust proxy', false);
+  configureJsonBodyParser(app);
+  const logger = new Logger('Bootstrap');
+  const port = Number(process.env.PORT ?? 3000);
   app.setGlobalPrefix('api');
   app.useGlobalPipes(
     new ValidationPipe({
@@ -23,7 +32,20 @@ async function bootstrap() {
   app.enableCors({
     origin: process.env.WEB_ORIGIN ?? 'http://localhost:5173',
   });
-  await app.listen(Number(process.env.PORT ?? 3000));
+  await app.listen(port);
+  logger.log('Backend is live and accepting HTTP requests.');
+  logger.log(`API is listening on port ${port}`);
+  logger.log(`Liveness check: http://localhost:${port}/api/health`);
+  logger.log(`Readiness check: http://localhost:${port}/api/health/ready`);
+
+  const readiness = await app.get(AppService).getReadiness();
+  if (readiness.status === 'ok') {
+    logger.log('Database readiness: connected.');
+  } else {
+    logger.warn(
+      'Database readiness: disconnected. The API is live, but database-backed requests are not ready.',
+    );
+  }
 }
 
 await bootstrap();

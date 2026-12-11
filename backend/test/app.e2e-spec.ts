@@ -4,12 +4,14 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { vi } from 'vitest';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
   let mockPrismaService: { isHealthy: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
+    vi.stubEnv('JWT_SECRET', 'test-only-jwt-secret-with-at-least-32-bytes');
     mockPrismaService = {
       isHealthy: vi.fn().mockResolvedValue(true),
     };
@@ -58,6 +60,9 @@ describe('AppController (e2e)', () => {
   });
 
   afterEach(async () => {
-    await app.close();
+    if (app) {
+      await app.close();
+    }
+    vi.unstubAllEnvs();
   });
 });

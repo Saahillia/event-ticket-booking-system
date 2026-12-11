@@ -295,7 +295,7 @@ All endpoints prefix: `/api`.
     "password": "Password123!"
   }
   ```
-  - Validation: `email` must be valid format, trimmed, lowercase. `password` $\ge 8$ chars, must contain at least 1 letter and 1 number. Any `role` field in body is forbidden and rejected.
+  - Validation: `email` must be valid, at most 254 characters, and normalized to trimmed lowercase. `password` must be 8–128 characters, contain at least 1 letter and 1 number. Any `role` field in body is forbidden and rejected.
 - **Success Response (201 Created):**
   ```json
   {
@@ -309,7 +309,7 @@ All endpoints prefix: `/api`.
   ```
 - **Error Responses:**
   - `400 Bad Request`: Validation failure.
-  - `409 Conflict`: `"User with this email already exists."`
+  - `409 Conflict`: `"User with this email already exists."` This response also covers a unique-email collision between the initial lookup and database insert.
 
 #### `POST /api/auth/login`
 - **Access:** Public
@@ -333,6 +333,14 @@ All endpoints prefix: `/api`.
   ```
 - **Error Responses:**
   - `401 Unauthorized`: `"Invalid credentials."` (Generic error preventing user enumeration).
+
+#### Authentication implementation contract
+- Both DTOs bound email to 254 characters and password input to 128 characters; registration additionally requires at least 8 characters containing a letter and a number.
+- Password hashes use Argon2id with `m=19456 KiB`, `t=2`, `p=1`, matching OWASP's minimum baseline. Plaintext passwords are never persisted or included in responses.
+- JWTs use HS256, a required `JWT_SECRET` of at least 32 bytes, issuer `event-ticket-booking-api`, audience `event-ticket-booking-client`, and a one-hour expiry. The server verifies algorithm, signature, issuer, audience, expiry, and required subject/email/role claim types.
+- The secret has no source-code fallback. A missing or too-short key prevents the auth module from starting. Key rotation invalidates outstanding tokens; production key management/revocation remains a release concern.
+- The initial admin seed requires explicit `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` values, supplies no default identity/password, and avoids logging the account email. The seed has not been run as part of P2-01 verification.
+- Auth routes and password/JWT behavior have unit and mocked HTTP tests. PostgreSQL integration tests in the current Phase 2 branch also verify the copied P1 migration, hashed attendee persistence, login from the persisted hash, unique-email conflicts, and concurrent duplicate handling. The original P1 worktree remains separate and uncommitted; these checks do not verify event or booking persistence behavior.
 
 ---
 

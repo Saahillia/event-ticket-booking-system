@@ -4,7 +4,7 @@ A full-stack event ticket booking application developed from the Incubyte Event 
 
 ## Project status
 
-**Persistence foundation in progress.** The assessment, stack rationale, product scope, HLD, and separate React/NestJS applications are documented. A Prisma schema/configuration, NestJS database provider, and separate liveness/readiness routes exist. Prisma client generation, migrations, and PostgreSQL-backed integration checks must be verified before this foundation is complete. See [current project status](docs/development/current-status.md) and the [implementation plan](docs/development/implementation-plan.md). Learning notes will accompany implementation; learning is not a gate to progress.
+**Phase 2 is verified on `feature/phase-2-auth-abuse-controls`.** Auth persistence is PostgreSQL-tested, and registration/login have configurable per-IP limits with a 100 KiB JSON body cap. The limiter uses in-memory single-process storage, so production multi-instance protection is not established. The original P1 worktree remains intact. Auth forms are not routed or connected to an SPA session yet. See [current project status](docs/development/current-status.md) and the [implementation plan](docs/development/implementation-plan.md).
 
 ## Product overview
 
@@ -34,7 +34,7 @@ The backend is also not a single large controller: the NestJS API will be organi
 - **Web:** React, TypeScript, Vite, and Tailwind meet the assessment requirements and support a fast, responsive, modular SPA.
 - **Persistence:** PostgreSQL and Prisma are selected for relational integrity, transactional inventory updates, and versioned schema migrations.
 - **Quality:** Vitest powers backend and web tests, React Testing Library verifies UI behavior, Oxlint checks code, and Playwright end-to-end coverage is planned for user journeys.
-- **Authentication:** planned short-lived signed access tokens and Argon2id password hashes; these are not implemented yet.
+- **Authentication:** P2-01 adds Argon2id hashing, short-lived JWT bearer tokens, API guards, reusable form components, and PostgreSQL-backed registration/login. P2-02 adds auth-route throttling and bounded JSON bodies. P5 still owns routing/API-session wiring.
 - **Local services:** Docker Compose will provide PostgreSQL for repeatable development and integration testing.
 
 The "why" and alternatives for the initial choices are in [ADR-001](docs/decisions/ADR-001-technology-stack.md). Each later design choice will be explained in its relevant architecture/learning documentation. AI and developer contributors must also follow [AGENTS.md](AGENTS.md), the [Copilot instructions](.github/copilot-instructions.md), and the [security baseline](docs/security/security-baseline.md).
@@ -75,9 +75,15 @@ docker compose up -d postgres
 pnpm dev
 ```
 
-The web development server is available at `http://localhost:5173`; the API listens on `http://localhost:3000` and exposes process liveness at `http://localhost:3000/api/health` and database readiness at `http://localhost:3000/api/health/ready`. PostgreSQL runs locally on port `5432`. Product APIs do not yet use PostgreSQL; migration and PostgreSQL integration verification remain part of the persistence milestone.
+The web development server is available at `http://localhost:5173`; the API listens on `http://localhost:3000` and exposes process liveness at `http://localhost:3000/api/health` and database readiness at `http://localhost:3000/api/health/ready`. PostgreSQL runs locally on port `5432`. Registration/login persist users through Prisma/PostgreSQL and are covered by migration-backed integration tests. Event and booking APIs are not implemented yet.
 
 The root `.env` is for Docker Compose; `backend/.env` is for backend runtime configuration. Both are ignored by Git. The frontend currently needs no environment file because it has no API client configuration yet. See [environment configuration notes](docs/development/environment-configuration.md) before adding values.
+
+The backend now requires `JWT_SECRET` to start. Generate a unique local value
+with `openssl rand -base64 48` and place it in `backend/.env`; never commit it.
+`INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` are needed only when
+explicitly running the administrator seed. Do not run that seed against a
+non-test or production database during local setup.
 
 ### Start applications individually
 
@@ -105,7 +111,10 @@ pnpm typecheck
 pnpm build
 ```
 
-These are foundation checks, not the final assessment test report. The API HTTP-level test and basic frontend rendering test are in place; business behavior and PostgreSQL integration coverage will be added test-first.
+These are not the final assessment test report. Phase 2 has backend unit,
+mocked HTTP, auth-form UI, and PostgreSQL integration tests. No event/booking
+behavior is complete; production multi-instance rate limiting is also not
+established.
 
 ## Engineering approach
 

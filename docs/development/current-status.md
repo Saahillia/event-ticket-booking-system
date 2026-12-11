@@ -7,16 +7,18 @@ planned functionality. It contains no local environment values or credentials.
 
 ## Current phase
 
-**Persistence foundation (in progress).** The product scope, initial stack,
-HLD, workspace, separate application skeletons, and local development
-guidance are in place. A Prisma schema, Prisma 7 config, database provider,
-and liveness/readiness routes now exist. Database migrations and PostgreSQL
-integration verification remain incomplete. Domain features are intentionally
-not being presented as complete.
-See the [assessment and repository audit](project-audit.md) for a requirement-
-by-requirement point-in-time implementation status and prioritized gaps.
-The [end-to-end implementation plan](implementation-plan.md) describes the
-proposed delivery sequence and the first implementation slice.
+**Phase 2 is verified** on `feature/phase-2-auth-abuse-controls`: P2-01 auth
+and PostgreSQL persistence, and P2-02 auth-route abuse controls, are complete.
+The verified P1-01 migration and test harness were copied into this Phase 2
+branch without merging the P1 branch; the original P1 worktree remains intact.
+This does not make the application production-ready: the limiter is
+single-process in-memory and event/booking routes do not exist yet.
+
+See the [assessment and repository audit](project-audit.md) for a
+requirement-by-requirement point-in-time implementation status and prioritized
+gaps. The [end-to-end implementation plan](implementation-plan.md) records
+the P1/P2 branch boundary, verification evidence, dependencies, and P2-01
+execution plan.
 
 ## Verified and established
 
@@ -41,32 +43,37 @@ proposed delivery sequence and the first implementation slice.
 ## Implemented but not yet fully verified
 
 - Prisma schema for `User`, `Event`, and `Booking`, Prisma 7 configuration,
-  generated-client workflow, NestJS database provider, and liveness/readiness
-  routes exist. Health tests use a mocked database provider; no migration has
-  been applied and no PostgreSQL-backed integration test has run.
-- The API does not yet use PostgreSQL for product behavior such as event or
-  booking operations. There is no migration history or seed/admin bootstrap.
-- Authentication, event CRUD/search, bookings, concurrency-safe inventory,
-  booking cancellation, frontend user journeys, and production deployment are
-  planned, not complete.
-- The database smoke test confirms that the configured URL can execute a
-  simple query. It does not prove Prisma configuration, migrations,
-  authorization, booking behavior, production networking, or resilience.
-- Prisma client generation previously failed because Prisma 7 rejects a
-  datasource URL in the schema. A `backend/prisma.config.ts` now provides the
-  URL. Prisma client generation and the automated unit/E2E, lint, typecheck,
-  and build checks were rerun on 2026-12-11; exact results are recorded in the
-  P1-01 execution notes in the implementation plan. E2E tests use a mocked
-  database provider and do not replace PostgreSQL integration tests.
+  generated-client workflow, NestJS database provider, liveness/readiness
+  routes, and the versioned initial migration are present in this P2 worktree.
+  The original P1 worktree remains preserved separately.
+- Auth registration/login persistence is verified against PostgreSQL with
+  Argon2id hashes, normalized unique email, safe DTOs, and token issuance.
+  The admin seed is implemented but has not been run.
+- Routed SPA/session integration remains assigned to P5. Event CRUD/search,
+  bookings, concurrency-safe inventory, production shared rate-limit storage,
+  and deployment controls are not complete.
+- P2-02 applies 5 registration and 10 login requests per 15 minutes per IP,
+  validates environment overrides, returns `429`/`Retry-After`, and caps JSON
+  bodies at 100 KiB. The in-memory limiter is limited to one API process;
+  future public event/booking routes need their own policies.
+- `pnpm --filter @event-booking/backend test:postgres` passed on this branch:
+  the initial migration applied and all 11 PostgreSQL tests passed (7
+  persistence/readiness and 4 auth persistence cases). This does not verify
+  booking behavior, production networking, or resilience.
+- `pnpm test` passed (36 backend and 10 frontend tests); `pnpm test:e2e`
+  passed (14 HTTP tests); `pnpm --filter @event-booking/backend test:postgres`
+  passed (11 PostgreSQL tests); lint, typecheck, build, and diff checks passed.
+  Exact evidence and pre-existing lint warnings are recorded in the P2-02
+  implementation-plan card.
 
 ## Next recommended work
 
-1. Generate the Prisma client and run the relevant automated checks.
-2. Confirm database URL roles: pooled runtime connection and direct migration
+1. Begin P3-01 event management with a saved, reviewed work-item plan.
+2. Resolve/verify the existing `@nestjs/jwt@11.0.2` peer range warning against
+   installed NestJS 12 before production exposure.
+3. Confirm database URL roles: pooled runtime connection and direct migration
    connection if the chosen Prisma Postgres setup provides both.
-3. Create and review migrations; add a PostgreSQL-backed integration test
-   before connecting persistence to application use cases.
-4. Implement features with TDD and follow the
+4. Implement remaining features with TDD and follow the
    [security baseline](../security/security-baseline.md).
 
 ## Evidence and reporting rules

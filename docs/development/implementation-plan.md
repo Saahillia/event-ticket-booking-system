@@ -116,9 +116,9 @@ product acceptance criteria are not satisfied.
 
 | Phase | Current status | Evidence / remaining work |
 |---|---|---|
-| 0. Product, repository, and design readiness | **Verified** | Assessment/scope/HLD/security docs and workspace exist. Open decisions resolved in ADR-002; Domain LLD & API specs created in `docs/architecture/domain-low-level-design.md`; pnpm workspace build approvals configured. |
-| 1. Persistence and test foundation | **In progress** | Prisma schema created for `User`, `Event`, `Booking`; NestJS `PrismaService` lifecycle and separate liveness (`/api/health`) and readiness (`/api/health/ready`) routes implemented and tested. Remaining: run migrations and PostgreSQL integration tests. |
-| 2. Authentication, identity, and abuse controls | **Not started** | No auth routes, user store, password hasher, JWT verification, role guards, or rate limiting. |
+| 0. Product, repository, and design readiness | **Partial** | Assessment/scope/HLD/security docs, Domain LLD/API specs, and workspace exist. P0-02 clean-checkout setup has not been verified from a fresh clone, and P0-04 licensing/visibility remains blocked. |
+| 1. Persistence and test foundation | **Verified on P1 and integrated on P2** | The original P1 worktree remains intact. Its migration and guarded test harness were copied into the P2 branch; the clean test database migration and seven persistence/readiness tests pass there. |
+| 2. Authentication, identity, and abuse controls | **Verified** | P2-01 PostgreSQL-backed authentication and P2-02 auth-route abuse controls are verified on `feature/phase-2-auth-abuse-controls`. Event/booking route controls are assigned to their future feature cards; production multi-instance rate limiting remains a release gate. |
 | 3. Events API and discovery | **Not started** | No event routes, persistence, search, or event UI. |
 | 4. Booking transaction and attendee booking | **Not started** | No booking routes, transaction, price snapshot, owner cancellation, or concurrency evidence. |
 | 5. Frontend journeys and accessibility | **Partial foundation only** | Static React/Tailwind starter screen and render test exist; no functional routes or user journeys. |
@@ -324,7 +324,7 @@ the original plan after the implementation and represent it as pre-planning.
 
 ### P0-02 — Repository, local setup, and developer quality gates
 
-- **Status:** [x] Verified / Completed
+- **Status:** Implemented—unverified
 - **Outcome:** a contributor can safely install, configure, run, test, and
   understand both applications from a clean checkout.
 - **UI:** no product UI; developer commands and environment setup are the
@@ -334,11 +334,12 @@ the original plan after the implementation and represent it as pre-planning.
   arrive.
 - **Security:** keep environment files ignored, placeholders non-secret, local
   DB defaults local-only; scan changes before staging.
-- **Verification/done:** [x] clean-clone setup works; lint/typecheck/build/test
-  scripts are accurate; Prisma build approvals configured in `pnpm-workspace.yaml`.
+- **Verification/done:** Workspace scripts and Prisma build approvals are
+  present. A clean-clone setup walkthrough has not been evidenced, so that
+  acceptance criterion remains unverified.
 - **Current gaps:** CI workflows and automated secret/dependency checks are
-  absent; all current project files appear untracked; `origin` is configured,
-  but implementation feature branches have not been started.
+  absent. Origin and feature branches exist; the previous claim that project
+  files were untracked and implementation branches absent was stale.
 
 ### P0-03 — Domain LLD, API contract, and screen design
 
@@ -382,7 +383,14 @@ the original plan after the implementation and represent it as pre-planning.
 
 ### P1-01 — PostgreSQL and Prisma persistence foundation
 
-- **Status:** In progress
+- **Status:** Verified on `feature/p1-01-persistence-foundation`; persistence
+  files are also integrated as uncommitted changes on the P2 branch.
+- **Branch boundary:** The owner initially deferred this card while Docker was
+  unavailable, then asked to resume it before proceeding with P2. The isolated
+  test service is now available and the migration/integration checks pass.
+  P1's original source changes remain uncommitted and unchanged in its
+  separate worktree. The reviewed migration/test files have since been copied
+  into P2 without a branch merge or commit.
 - **Execution plan for this publishing slice (2026-12-11):** Correct the
   Prisma 7 configuration so client generation uses `DATABASE_URL` from a
   Prisma config file; align the schema and LLD bounds for event codes; remove
@@ -434,7 +442,129 @@ the original plan after the implementation and represent it as pre-planning.
 
 ### P2-01 — Registration, login, JWT, and role authorization
 
-- **Status:** Not started
+- **Status:** Verified on `feature/phase-2-auth-abuse-controls`
+- **Execution plan and rationale (2026-12-11):**
+  - **Scope:** Deliver registration and login API behavior, token validation,
+    role authorization, controlled admin bootstrap, and reusable accessible
+    registration/login form components with focused UI tests. P5-01 owns SPA
+    routing, API-client/session wiring, and presenting these forms as routed
+    pages; P5-02 owns complete attendee journeys. Do not add fake success or
+    submit behavior before the API client exists. Do not implement P2-02 rate
+    limiting, events, bookings, or other deferred features in this work item.
+  - **Approved decisions:** Follow ADR-002 for Argon2id, signed bearer JWTs
+    held in frontend memory, attendee-only public registration, and controlled
+    admin seeding. A page reload requiring sign-in is the accepted trade-off.
+  - **Data flow:** validated DTO → auth use case → user lookup/create through
+    the existing Prisma service boundary → password hashing/verification →
+    signed token and allowlisted user response. The SPA keeps the access token
+    in memory and sends it as a bearer token; it does not persist the token in
+    local or session storage.
+  - **Persistence boundary:** At the start of this card, P1-01 was verified
+    separately and its migration was absent here. The completion plan below
+    records the approved uncommitted transfer and PostgreSQL verification.
+    Public exposure remains gated by P2-02 and release-readiness controls.
+  - **Security:** reject role injection; bound email to 254 characters and
+    passwords to 128 characters; hash passwords with Argon2id using OWASP's
+    minimum baseline (19,456 KiB memory, two iterations, parallelism one);
+    require a JWT secret of at least 32 bytes without a source-code fallback;
+    sign and verify HS256 tokens with a one-hour expiry and fixed
+    `event-ticket-booking-api` issuer / `event-ticket-booking-client` audience;
+    use the same safe login error for unknown email and wrong password; return
+    allowlisted user DTOs; enforce identity and roles in backend guards. The
+    admin seed must require explicit environment credentials and contain no
+    sample/default password or email identity in logs.
+  - **Verification:** inspect existing preserved tests first; add focused
+    failing tests for JWT configuration/claims, unknown-email verification,
+    concurrent duplicate handling, DTO size limits, seed credential
+    requirements, and form accessibility/validation before corresponding
+    implementation changes. Then run backend unit and mocked HTTP tests,
+    frontend UI tests, lint, typecheck, and build. Record actual results. Mock
+    tests do not satisfy PostgreSQL integration requirements and must be
+    labelled accordingly.
+  - **Documentation and rollback:** update setup/environment, API, status, and
+    security docs. Do not run the admin seed. This card adds auth code and
+    dependencies but no database migration; revert only on this feature branch
+    if rollback is needed.
+  - **Dependency scripts reviewed:** the locked Argon2 package uses
+    `node-gyp-build` to load its packaged N-API binary, with the expected
+    native-source build fallback. The existing frontend dependency esbuild
+    selects its platform binary and verifies its SHA-256 against package
+    metadata. Explicitly permit only these reviewed package build hooks in the
+    workspace policy; do not approve arbitrary scripts interactively.
+  - **Initial verification before PostgreSQL integration (2026-12-11):**
+    `pnpm test` passed (27 backend and
+    8 frontend tests); `pnpm test:e2e` passed (13 mocked HTTP tests);
+    `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `git diff --check` passed.
+    Lint retains two existing `unbound-method` warnings in
+    `backend/src/app.controller.spec.ts`. These checks did not verify real
+    PostgreSQL auth persistence.
+- **P2-01 completion plan and rationale (2026-12-11, owner authorized):**
+  - **Scope:** Complete only P2-01 by bringing the verified P1-01 persistence
+    foundation into this P2 worktree as uncommitted changes, preserving the
+    original P1 worktree unchanged, then verify registration and login against
+    PostgreSQL. Do not merge branches, commit, run the admin seed, or start
+    P2-02 in this slice.
+  - **Why this approach:** P2 auth already uses Prisma, but unit and mocked
+    HTTP tests cannot prove the user table, unique-email constraint, password
+    hash persistence, or token issuance against the real adapter. Copying only
+    the reviewed P1 code/test/config changes avoids a merge commit and keeps
+    both original uncommitted worktrees recoverable. P2-specific docs and
+    package changes will be reconciled, not overwritten with P1 snapshots.
+  - **Acceptance:** P1 migration/test guard is present on P2; the guarded
+    integration command applies migrations only to the loopback test database;
+    real HTTP registration persists an attendee with a hash (never plaintext),
+    login returns a valid token, duplicate registration is safely rejected,
+    and no password hash is returned. Existing P1 constraints/readiness tests,
+    P2 unit/mock/UI tests, lint, typecheck, and build continue to pass.
+  - **Affected layers/files:** backend migration and test harness
+    (`backend/prisma/migrations/`, `backend/scripts/test-postgres.mjs`,
+    `backend/test.env.example`, `backend/vitest.config.integration.ts`,
+    `docker-compose.test.yml`); P2 auth PostgreSQL integration test; merged
+    `backend/package.json`, `backend/src/main.ts`, and
+    `backend/src/prisma/prisma.service.ts`; current P2 README/status/security
+    documentation.
+  - **Security/data boundaries:** never read or print `.env` or
+    `.env.test`; rely on the guarded test script's exact loopback host, port,
+    database, and username checks. The isolated test may clear rows only in
+    `event_booking_test`; no production or developer database URL is allowed.
+    Preserve safe database logging, auth DTO bounds, and the 32-byte JWT
+    configuration requirement. Do not run seed credentials or expose secrets.
+  - **Verification:** add the auth integration tests first and run their
+    guarded, single-file test against the empty isolated test database to
+    observe the expected missing-schema failure. Then let the guarded script
+    apply the reviewed migration and rerun the auth tests plus the P1
+    persistence suite. Finally rerun `pnpm test`, `pnpm test:e2e`, `pnpm lint`,
+    `pnpm typecheck`, `pnpm build`, and `git diff --check`. Record actual
+    results and any existing lint warnings. No claim of production readiness
+    follows from test-database verification.
+  - **Alternatives/trade-offs:** leaving P1 separate preserves branch
+    isolation but prevents P2-01 verification; merging/committing would
+    rewrite the requested uncommitted workflow and is unnecessary. The
+    approved uncommitted copy keeps the user-owned P1 worktree intact, at the
+    cost of carrying equivalent P1 changes in both worktrees until an
+    explicitly requested commit/merge.
+  - **Rollback:** if integration fails, preserve both worktrees and remove
+    only the P1-derived files/edits introduced on the P2 worktree after
+    reviewing their diffs; do not reset, clean, or discard either worktree.
+- **Completion evidence (2026-12-11):** The P1 migration, guarded test runner,
+  isolated test Compose config, and persistence tests are present in this P2
+  worktree; the original P1 worktree was preserved. Added
+  `backend/test/auth.persistence.integration-spec.ts` with four real HTTP /
+  PostgreSQL cases: hashed attendee persistence and safe response, login from
+  the persisted hash with a valid token, sequential duplicate rejection, and
+  concurrent duplicate handling. `pnpm --filter @event-booking/backend
+  test:postgres` passed: one migration applied and all 11 PostgreSQL tests
+  passed (7 persistence/readiness plus 4 auth). `pnpm test` passed (27
+  backend, 8 frontend); `pnpm test:e2e` passed (13 mocked HTTP tests);
+  `pnpm lint` passed with two pre-existing `unbound-method` warnings in
+  `backend/src/app.controller.spec.ts`; `pnpm typecheck`, `pnpm build`, and
+  `git diff --check` passed. The test target was the guarded
+  `event_booking_test` database on loopback port 55432. The admin seed was not
+  run. This verifies P2-01, not production readiness.
+- **Phase 2 branch policy (owner decision, 2026-12-11):** Keep all Phase 2
+  work items on the single branch `feature/phase-2-auth-abuse-controls`, but
+  execute only one card at a time. P2-02 and later Phase 2 work must not be
+  started until P2-01 is completed to its recorded status.
 - **Outcome:** attendees authenticate; admins are provisioned safely; server
   determines identity and permissions.
 - **UI:** register and login forms with fields specified by the approved auth
@@ -455,25 +585,107 @@ the original plan after the implementation and represent it as pre-planning.
   invalid credentials, privilege escalation, expired/tampered/wrong-audience
   tokens, unauthenticated route, wrong role, safe response/log fields; UI tests
   for labels, validation, and errors.
-- **Depends on:** P1-01 and auth decisions in P0-01.
+- **Depends on:** P1-01 schema/client foundation and auth decisions in P0-01.
+  The verified P1 migration/test harness is copied into the P2 worktree and
+  the PostgreSQL-backed auth tests below pass against it. The original P1
+  worktree remains separate and uncommitted; event/booking persistence and
+  public-exposure release gates are still outside this card.
 
 ### P2-02 — Route-specific rate limiting and input-abuse boundaries
 
-- **Status:** Not started
+- **Status:** Verified on `feature/phase-2-auth-abuse-controls`
+- **Execution plan and rationale (2026-12-11, owner-approved policy):**
+  - **Scope:** Apply separate request limits to the existing public
+    registration and login routes; make the JSON body bound explicit; return
+    a generic `429` with `Retry-After`; and let the existing auth forms show a
+    retry error without clearing entered credentials. Do not add event,
+    search, booking, or admin endpoints in this card. Those routes do not yet
+    exist and must adopt explicit policies in their own feature cards.
+  - **Approved limits:** Registration: 5 requests per 15 minutes per client
+    IP. Login: 10 requests per 15 minutes per client IP. Both limits/windows
+    are runtime configurable through backend environment settings and have
+    these defaults. Do not key by account identity; that could enable
+    account-lockout denial of service and reveal account existence.
+  - **Architecture/data flow:** Use `@nestjs/throttler` 6.8.0, which declares
+    compatibility with this NestJS 12 stack and uses an in-memory store by
+    default. Bind its guard only to `AuthController`, with distinct route
+    decorators resolving their limit/window functions from validated runtime
+    configuration. Use the unnamed default throttle so responses carry the
+    standard `Retry-After` header, not a suffixed named-policy header. Express
+    `req.ip` is the tracker; `trust proxy` remains disabled, so untrusted
+    `X-Forwarded-For` values do not select a different limit bucket.
+  - **Body/input boundary:** Explicitly cap JSON request bodies at 100 KiB.
+    This is above the bounded auth DTO payloads while stopping oversized
+    bodies before validation/hash work. No search/query/pagination endpoint
+    exists; their bounds remain required in P3/P4.
+  - **UI/API contract:** The backend emits `429 Too Many Requests`, generic
+    feedback, and `Retry-After`. Login/register components already accept an
+    error string; tests will prove a retry message is announced and typed
+    values survive a re-render. P5-01 remains responsible for translating the
+    real API response into that form prop because these forms are not routed
+    or API-wired yet.
+  - **Security and operations:** The built-in in-memory store is suitable
+    only for a single local API process. It is not a shared production limit;
+    multi-instance release remains blocked until a shared store and trusted
+    proxy configuration are selected and tested. Add no account lockout,
+    credential logging, or secret configuration. No database migration or
+    seed operation is in scope.
+  - **Verification:** Focused tests cover env defaults/overrides and invalid
+    settings, route-specific counters, positive `Retry-After`, window reset,
+    ignored spoofed forwarded-IP headers, service non-invocation on rejected
+    requests, 100 KiB `413`, and form retry/error state with retained input.
+    Final results are recorded below.
+  - **Documentation:** Record the accepted defaults and rationale in ADR-002;
+    update environment setup, README, project/current status, and the security
+    readiness audit. State that event/search/booking routes must add their
+    own limits in P3/P4, and that this local limiter does not make the service
+    production-ready.
+  - **Alternatives/trade-offs:** A bespoke map would duplicate expiry,
+    IPv6/client-key, header, and memory-management logic; a global guard would
+    throttle health checks and unrelated routes. Per-controller Nest
+    throttling is narrower and reuses the supported framework integration.
+    Redis/shared storage is deferred because no multi-instance deployment is
+    in scope; this leaves an explicit release gate rather than a false
+    production claim.
+  - **Dependency review:** `@nestjs/throttler@6.8.0` peer dependencies allow
+    NestJS 12; package metadata reports no install/build lifecycle scripts.
+    Review the locked artifact after installation. `pnpm peers check` reports
+    a pre-existing incompatibility warning: installed `@nestjs/jwt@11.0.2`
+    declares `@nestjs/common` support only through 11, while this workspace
+    uses NestJS 12. Auth tests pass, but upstream support must be verified or
+    the dependency updated before production exposure; this warning is not
+    caused by the throttler change.
+  - **Rollback:** No data migration. Remove the auth guard/config/body-parser
+    change and dependency only on this feature branch if focused tests reveal
+    an unacceptable behavior; preserve the P1 persistence integration.
 - **Outcome:** reduce brute force and resource-exhaustion risk without
   arbitrarily locking out legitimate users.
 - **UI:** show a clear retry message on 429 without losing safe form input.
 - **API:** per-route policies for registration, login, search, booking, and
-  other expensive/public actions; response includes 429 and Retry-After.
+  other expensive/public actions; this card implements registration/login.
+  P3/P4 must add policies when their event/search/booking routes are created.
+  Responses include 429 and `Retry-After`.
 - **Data/operations:** local single-process limiter may be in-memory; select a
   shared store before multiple production instances. Define trusted-proxy/IP
   handling before using client IP for keys.
 - **Security:** avoid account-existence leaks and trivial account-lockout
   denial-of-service; bound body size, pagination and query complexity.
-- **Verification/done:** deterministic tests prove limits, window reset,
-  response headers, and trusted proxy behavior; multi-instance claim is made
-  only after shared-store tests.
+- **Verification/done:** deterministic tests prove auth limits, window reset,
+  response headers, and that forwarded headers cannot bypass the local IP
+  tracker. This does not verify shared-store or multi-instance behavior.
 - **Depends on:** P0-01; must be in place before public exposure.
+- **Completion evidence (2026-12-11):** Added validated auth rate-limit
+  configuration, controller-scoped Nest throttling, explicit 100 KiB JSON
+  parser limit, disabled proxy trust, and retry-error form tests. The
+  PostgreSQL persistence fixture uses a higher test-only auth limit so its
+  duplicate/concurrency assertions remain independent; P2 rate behavior is
+  tested separately. `pnpm test` passed (36 backend, 10 frontend tests);
+  `pnpm test:e2e` passed (14 tests); `pnpm --filter @event-booking/backend
+  test:postgres` passed (11 PostgreSQL tests); `pnpm lint`, `pnpm typecheck`,
+  `pnpm build`, and `git diff --check` passed. Lint reports two pre-existing
+  `unbound-method` warnings in `backend/src/app.controller.spec.ts`.
+  Multi-instance enforcement and future event/booking route limits remain
+  unverified and explicitly out of scope.
 
 ### P3-01 — Administrator event management
 
@@ -718,8 +930,9 @@ without explaining the need and reviewing the impact.
 
 ## 7. Per-slice definition of done
 
-- The slice is on its own correctly based branch; no unrelated feature is
-  mixed into it.
+- The slice is on its own correctly based branch, or on an owner-approved
+  phase branch whose cards are executed serially; no unrelated phase is mixed
+  into it.
 - A pre-implementation plan and rationale were saved in its card and shown
   before coding; material design decisions are linked to an LLD/ADR.
 - Acceptance criteria and affected requirements are linked.

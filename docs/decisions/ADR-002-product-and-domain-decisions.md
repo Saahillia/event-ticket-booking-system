@@ -21,13 +21,13 @@ The assessment specification requires a full-stack Event Ticket Booking System. 
 - **Consequence:** Anonymous users can browse and search; attempting to book returns `401 Unauthorized` prompting login/registration.
 
 ### Decision 2: In-Memory Bearer Token Authentication for SPA
-- **Decision:** Authentication tokens will be signed JSON Web Tokens (JWT) returned upon `POST /api/auth/register` and `POST /api/auth/login`. In the React SPA, the access token is stored **in-memory** (in React state/context), and transmitted via the `Authorization: Bearer <token>` header.
+- **Decision:** Authentication tokens are signed JSON Web Tokens (JWT) returned upon `POST /api/auth/register` and `POST /api/auth/login`. The API uses HS256, requires a `JWT_SECRET` of at least 32 bytes, sets issuer `event-ticket-booking-api`, audience `event-ticket-booking-client`, and one-hour expiry, and validates all of these when verifying tokens. In the React SPA, the access token is stored **in-memory** (in React state/context), and transmitted via the `Authorization: Bearer <token>` header.
 - **Rationale:** In-memory storage avoids persisting access tokens in browser storage, which reduces exposure if those stores are later read. It does not prevent active same-origin XSS from using the application session; output encoding, dependency hygiene, and CSP remain necessary. No refresh tokens will be added in v1, keeping session management simple, with a reload requiring sign-in again.
-- **Token Claims:** `sub` (User ID, UUID), `email` (string), `role` (`ATTENDEE` | `ADMIN`), `iat` (issued at), `exp` (expires in 1 hour).
+- **Token Claims:** `sub` (User ID, UUID), `email` (string), `role` (`ATTENDEE` | `ADMIN`), `iss` (fixed API issuer), `aud` (fixed SPA audience), `iat` (issued at), `exp` (expires in 1 hour). Only HS256 is accepted. A missing/short signing secret prevents startup; there is no committed or source-code fallback.
 - **Consequence:** Full page reloads require the user to log in again; this is an accepted usability trade-off for maximum credential safety in a single-page app.
 
 ### Decision 3: Controlled Administrator Provisioning
-- **Decision:** Public registration (`POST /api/auth/register`) strictly assigns the `ATTENDEE` role. Any `role` field submitted in registration requests is stripped/rejected by DTO validation. Initial administrator accounts are provisioned via a dedicated, controlled CLI seed script (`pnpm --filter @event-booking/backend prisma db seed` or `seed:admin`) taking credentials from secure environment variables (`INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD`).
+- **Decision:** Public registration (`POST /api/auth/register`) strictly assigns the `ATTENDEE` role. Any `role` field submitted in registration requests is rejected by DTO validation. Initial administrator accounts are provisioned via a dedicated, controlled CLI seed script taking explicit credentials from secure environment variables (`INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD`); the seed has no default account/password and logs no email address.
 - **Rationale:** Self-escalation to administrator through public registration is a critical vulnerability. Bootstrap must be an operational, out-of-band procedure.
 
 ### Decision 4: Event Code Normalization and Case-Insensitive Uniqueness
@@ -77,6 +77,17 @@ The assessment specification requires a full-stack Event Ticket Booking System. 
     "path": "/api/events/..."
   }
   ```
+
+### Authentication Implementation Constraints (P2-01)
+- **Decision:** Use Argon2id with `m=19456 KiB`, `t=2`, `p=1`; accept email up to 254 characters and password input up to 128 characters. Registration additionally requires at least 8 characters containing a letter and a number. The Argon2id parameters match the minimum configuration in the [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+- **Rationale:** Password hashing is intentionally slow and memory-hard so a database leak is more expensive to exploit than if passwords were stored or reversibly encrypted. Request bounds limit excessive hashing/input work; backend DTO validation remains authoritative because browser constraints can be bypassed.
+- **Consequence:** The chosen baseline consumes about 19 MiB per concurrent hash operation. This is a minimum security configuration, not a capacity claim; load testing and rate limiting remain necessary before public exposure.
+
+### Decision 12: Authentication Rate Limits and JSON Body Bound (P2-02)
+- **Decision:** Limit registration to 5 requests per 15 minutes per client IP and login to 10 requests per 15 minutes per client IP. Emit a generic `429 Too Many Requests` response with `Retry-After`. Configure both limit/window pairs through `AUTH_REGISTER_RATE_LIMIT`, `AUTH_REGISTER_RATE_TTL_MS`, `AUTH_LOGIN_RATE_LIMIT`, and `AUTH_LOGIN_RATE_TTL_MS`; the TTL values are milliseconds. Cap parsed JSON request bodies at 100 KiB.
+- **Rationale:** Separate route policies account for the higher cost and abuse risk of account creation while permitting more frequent login retries. IP-based tracking avoids locking out an account based on a supplied email, which could create denial of service and account-existence signals. The body cap rejects oversized JSON before validation and password hashing.
+- **Implementation:** Use Nest's throttling integration with its in-memory store and a guard limited to the auth controller. Express proxy trust remains disabled, so arbitrary `X-Forwarded-For` values are not accepted as client identity.
+- **Consequence/trade-off:** Process-local counters are appropriate only for a single local API process. Before a production multi-instance deployment, configure a shared limiter store and explicitly trusted proxy boundaries; this implementation alone is not production-ready. Event/search, booking, and admin routes must define their own policy when implemented. A controller-scoped guard avoids throttling health and unrelated routes.
 
 ---
 
