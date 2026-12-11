@@ -48,7 +48,12 @@ proposed delivery sequence and the first implementation slice.
   booking operations. There is no migration history or seed/admin bootstrap.
 - Authentication, event CRUD/search, bookings, concurrency-safe inventory,
   booking cancellation, frontend user journeys, and production deployment are
-  planned, not complete.
+  not complete. Auth-related files are present as uncommitted work, but have
+  not been accepted as verified behavior.
+- Only one phase and work item may be active at once. Phase 1 is active;
+  Phase 2 is blocked until P1-01's migration and PostgreSQL integration exit
+  criteria pass. Preserve the existing auth changes and do not continue Phase
+  2 in parallel.
 - The database smoke test confirms that the configured URL can execute a
   simple query. It does not prove Prisma configuration, migrations,
   authorization, booking behavior, production networking, or resilience.

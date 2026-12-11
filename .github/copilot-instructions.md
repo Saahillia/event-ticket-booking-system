@@ -6,6 +6,17 @@ documents linked there.
 
 In particular:
 
+- Follow the strict serial workflow: exactly one phase and one work item are
+  active at a time. Finish and verify a phase before starting another. If a
+  required dependency is blocked, stop dependent work and ask instead of
+  skipping ahead. Do not run parallel implementation streams across phases.
+- Create and check out a fresh branch before every phase or independent
+  feature. Keep one phase/feature per branch, normally based on `main`; preserve
+  dirty worktrees and ask if changes cannot be isolated safely. Never silently
+  carry, stash, or discard work across branches.
+- Do not guess or hallucinate requirements, API behavior, security claims, or
+  verification. Tie statements to the assessment, approved decisions, plan
+  cards, or inspectable evidence; mark material unknowns as blocked and ask.
 - Keep the selected stack and separate `frontend/` and `backend/` application
   boundaries unless an accepted ADR changes them.
 - Do not treat planned features as implemented. Check

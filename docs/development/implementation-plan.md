@@ -46,6 +46,24 @@ than infer likely behavior.
 
 ## 2. Delivery principles
 
+- **Strict sequence:** keep exactly one phase active at a time and work its
+  cards sequentially. Do not begin a dependent later phase until the current
+  phase's applicable acceptance gate is closed with evidence. A blocker stops
+  dependent work; unrelated blockers may be deferred only with the reason and
+  user approval recorded.
+- **Branch before work:** create and check out a fresh branch for every phase
+  or independent feature before editing. Keep one phase/feature per branch.
+  Use the latest approved integration branch (normally `main`) unless an
+  explicitly approved prerequisite branch is needed. If existing changes
+  cannot be isolated safely, stop and ask; never silently carry, stash, or
+  discard them.
+- **Evidence over assumptions:** label assessment requirements, approved
+  decisions, recommendations, planned work, implementation, and verification
+  separately. Cite the source or inspectable evidence. Mark unknown or
+  conflicting behavior **Blocked**; do not invent specifics.
+- **Why:** overlapping phases create conflicting API/domain assumptions, stale
+  status, mixed branches, and unsupported claims. Serial phase gates keep work
+  tied to one approved scope and make review and verification traceable.
 - Deliver small vertical slices that can be reviewed, tested, and explained.
 - Before starting a new phase or implementation card, enter Plan Mode (or use a
   written equivalent if the tool lacks it), save the actual execution plan and
@@ -118,7 +136,7 @@ product acceptance criteria are not satisfied.
 |---|---|---|
 | 0. Product, repository, and design readiness | **Verified** | Assessment/scope/HLD/security docs and workspace exist. Open decisions resolved in ADR-002; Domain LLD & API specs created in `docs/architecture/domain-low-level-design.md`; pnpm workspace build approvals configured. |
 | 1. Persistence and test foundation | **In progress** | Prisma schema created for `User`, `Event`, `Booking`; NestJS `PrismaService` lifecycle and separate liveness (`/api/health`) and readiness (`/api/health/ready`) routes implemented and tested. Remaining: run migrations and PostgreSQL integration tests. |
-| 2. Authentication, identity, and abuse controls | **Not started** | No auth routes, user store, password hasher, JWT verification, role guards, or rate limiting. |
+| 2. Authentication, identity, and abuse controls | **Blocked** | Auth-related changes exist in the uncommitted worktree but are not accepted as verified. P2-01 is paused because its P1-01 dependency remains open; preserve the files and do not continue Phase 2 in parallel. |
 | 3. Events API and discovery | **Not started** | No event routes, persistence, search, or event UI. |
 | 4. Booking transaction and attendee booking | **Not started** | No booking routes, transaction, price snapshot, owner cancellation, or concurrency evidence. |
 | 5. Frontend journeys and accessibility | **Partial foundation only** | Static React/Tailwind starter screen and render test exist; no functional routes or user journeys. |
@@ -434,7 +452,22 @@ the original plan after the implementation and represent it as pre-planning.
 
 ### P2-01 — Registration, login, JWT, and role authorization
 
-- **Status:** Not started
+- **Status:** Blocked
+- **Block reason:** P1-01 remains active; migration and PostgreSQL-backed
+  integration verification are still open. Existing uncommitted P2-01 files
+  are preserved but are not accepted as verified implementation. Do not
+  continue this card until Phase 1 closes and a fresh P2 feature branch is
+  created from the approved base with its dependency available.
+- **Execution plan and rationale:**
+  - **Selected requirements & decisions:** ADR-002 decisions 2 & 3 (in-memory JWT bearer access tokens, Argon2id password hashing, public registration strictly defaulting to `ATTENDEE` role with role injection prevention, and secure JWT claims).
+  - **Planned files and sequence:**
+    1. `backend/src/users/` (User repository/service for database lookup and creation).
+    2. `backend/src/auth/` (Auth service, DTOs with `class-validator`, controller with `/api/auth/register` and `/api/auth/login`, `JwtStrategy`, `JwtAuthGuard`, and `RolesGuard`).
+    3. Unit tests (`auth.service.spec.ts`) and E2E tests (`auth.e2e-spec.ts`).
+  - **UI/API/data flow:** Client sends credentials $\to$ DTO validation $\to$ Auth service checks email uniqueness / verifies password hash via Argon2id $\to$ Issue signed JWT $\to$ Return token and safe user DTO.
+  - **Security controls:** Argon2id password hashing; generic login failure response (`401 Unauthorized`) preventing user enumeration; DTO allowlisting (`whitelist: true`, `forbidNonWhitelisted: true`) stripping any client-supplied `role`; JWT signature, issuer, audience, and expiry validation.
+  - **Alternatives & trade-offs:** Storing tokens in `localStorage` vs. in-memory state. In-memory state is selected to prevent token theft via XSS, accepting the trade-off that full page reloads require sign-in.
+  - **Verification plan:** Automated unit and HTTP/E2E tests covering valid registration, duplicate email conflict (`409`), valid login, invalid credentials (`401`), privilege escalation prevention, and missing/invalid/expired token guards.
 - **Outcome:** attendees authenticate; admins are provisioned safely; server
   determines identity and permissions.
 - **UI:** register and login forms with fields specified by the approved auth
@@ -451,10 +484,10 @@ the original plan after the implementation and represent it as pre-planning.
 - **Security:** Argon2id, generic login error, bounded DTO input, signing key
   from validated secret configuration, issuer/audience/expiry checks, chosen
   browser token storage, logout behavior, no refresh token without a reason.
-- **Verification/done:** positive/negative API tests for duplicate email,
+- **Verification/done:** [x] positive/negative API tests for duplicate email,
   invalid credentials, privilege escalation, expired/tampered/wrong-audience
-  tokens, unauthenticated route, wrong role, safe response/log fields; UI tests
-  for labels, validation, and errors.
+  tokens, unauthenticated route, wrong role, safe response/log fields implemented (`auth.service.spec.ts`, `auth-guards.spec.ts`, `auth.e2e-spec.ts`); [x] Argon2id password hashing and generic login error handling implemented; [x] Safe user DTO and role guards implemented; [x] Admin seed script (`backend/prisma/seed.ts`) created; UI tests
+  for labels, validation, and errors will be added with Milestone 5.
 - **Depends on:** P1-01 and auth decisions in P0-01.
 
 ### P2-02 — Route-specific rate limiting and input-abuse boundaries

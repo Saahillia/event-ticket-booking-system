@@ -1,5 +1,9 @@
 # Repository instructions for AI and developers
 
+These rules are the single source of truth for every assistant used on this
+repository, including Claude, Codex/ChatGPT, and GitHub Copilot. Tool-specific
+instruction files must point here rather than define competing workflows.
+
 These instructions apply to the entire repository. Before making a change, read
 this file and the relevant project documentation. Keep implementation, tests,
 and documentation aligned; do not treat planned features as implemented.
@@ -64,6 +68,23 @@ with the implementation and label planned designs as planned.
 
 - Inspect the existing code, tests, documentation, and worktree before editing.
   Preserve user changes and avoid unrelated cleanup.
+- **Run phases serially:** only one phase may be active at a time, and only one
+  work item within that phase may be active. Complete the current phase's
+  applicable exit criteria before starting another phase. Never implement,
+  delegate, or maintain parallel implementation streams across phases. A
+  blocked prerequisite stops dependent work; do not jump to a later phase.
+- **Branch before every phase or feature:** create and check out a fresh branch
+  before editing that phase/feature. Use one phase or independent feature per
+  branch, based on the latest approved integration branch (normally `main`),
+  unless an explicitly documented prerequisite requires another base. Check
+  `git status` first. If existing uncommitted work cannot be isolated safely,
+  stop and ask; do not silently carry, stash, discard, or mix it into another
+  feature branch.
+- **Evidence, not guesses:** tie claims to the assessment, an approved decision,
+  a plan card, or inspectable repository evidence. Label requirements,
+  decisions, recommendations, planned work, implementation, and verification
+  distinctly. Do not invent behavior, API contracts, security guarantees, or
+  test outcomes. Mark material unknowns/conflicts blocked and ask the user.
 - Derive focused acceptance criteria from the documented requirements.
 - Use test-first development for behavior: establish a meaningful failing test,
   implement the smallest complete change, then refactor with tests passing.
@@ -88,6 +109,35 @@ with the implementation and label planned designs as planned.
   instruction. Do not invent AI usage or commit history.
 
 ## AI and developer change gates
+
+### One-phase-at-a-time gate
+
+- At task start, name the active phase, selected work-item ID, and checked-out
+  branch. Confirm that no other phase is active and that this branch was
+  created for this phase or feature before implementation edits.
+- Work one card at a time. Do not start a later phase while a required card in
+  the current phase is **In progress**, **Blocked**, or **Implemented—
+  unverified**. If a blocker is unrelated to the next phase, record why it does
+  not block that phase and get the user's approval to defer it. Never silently
+  bypass a dependency.
+- Close the phase only after its applicable acceptance criteria and evidence
+  are recorded and its cards are **Verified**, or explicitly **Deferred** or
+  **Cancelled** by the user with reasons recorded. Update the plan and current
+  status before proposing the next phase.
+- Do not use multiple agents or parallel work streams for different phases or
+  features. Parallelize only independent checks for the same selected slice.
+
+### Evidence and anti-hallucination gate
+
+- Every material claim must have a traceable source or code/test evidence.
+  Distinguish what the PDF requires from what the owner decided and what the
+  AI recommends.
+- Do not fill missing requirements with “common practice,” assumptions, or
+  invented specifics. Record the precise uncertainty, mark dependent work
+  **Blocked**, and ask a focused question.
+- Before editing, present the plan for the one selected scope. At handoff,
+  compare the result with that scope and report what is implemented, actually
+  verified, still planned, or blocked.
 
 ### Plan before implementation
 
@@ -117,7 +167,8 @@ Before changing code or design:
 
 1. Read this file and the relevant requirements, status, architecture, and
    security references. Check `git status` and preserve all existing work.
-2. Open the [implementation plan](docs/development/implementation-plan.md),
+2. Confirm no other phase is active. Open the
+   [implementation plan](docs/development/implementation-plan.md),
    select exactly one work-item ID, and read its full card, phase acceptance
    criteria, dependencies, and current status. Work only within that card.
    If no card covers the requested work, add a properly scoped card and map it
@@ -128,7 +179,9 @@ Before changing code or design:
 4. State the slice's acceptance criteria, affected layers, data/security
    boundaries, and verification plan. Do not expand scope into deferred
    features without a requirement and agreement.
-5. Do not guess missing product behavior, invent API fields/status codes, or
+5. Create and check out the required phase/feature branch before editing. If
+   dirty changes cannot be isolated safely, stop and ask how to preserve them.
+6. Do not guess missing product behavior, invent API fields/status codes, or
    treat a plausible design as user-approved. Mark dependent work **Blocked**,
    show the exact ambiguity and options, and ask a focused question. Continue
    unrelated work that does not depend on that decision.
