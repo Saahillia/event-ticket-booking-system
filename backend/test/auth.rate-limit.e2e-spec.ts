@@ -135,7 +135,7 @@ describe('Auth rate limits (e2e)', () => {
       .post('/api/auth/register')
       .send({
         email: 'attendee@example.com',
-        password: `A1${'x'.repeat(110_000)}`,
+        padding: 'x'.repeat(110_000),
       })
       .expect(413);
     expect(authService.register).toHaveBeenCalledTimes(3);

@@ -685,7 +685,10 @@ the original plan after the implementation and represent it as pre-planning.
   `pnpm build`, and `git diff --check` passed. Lint reports two pre-existing
   `unbound-method` warnings in `backend/src/app.controller.spec.ts`.
   Multi-instance enforcement and future event/booking route limits remain
-  unverified and explicitly out of scope.
+  unverified and explicitly out of scope. After the initial push, a secret
+  scanner flagged the oversized-body test's password-shaped filler (not a
+  real credential). The fixture now uses an unrelated padding field; the body
+  limit still rejects it before DTO validation or auth service invocation.
 
 ### P3-01 — Administrator event management
 
