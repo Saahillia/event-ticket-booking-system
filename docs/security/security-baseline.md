@@ -123,6 +123,10 @@ keep it out of logs, error responses, screenshots, and AI prompts.
 
 - Keep `.env`, `backend/.env`, production credentials, private keys, and tokens
   out of Git, logs, screenshots, and chat history. Commit placeholders only.
+- Keep test fixtures obviously synthetic and non-secret-shaped. To test request
+  size limits, place generated padding in an unrelated field instead of
+  constructing oversized password/token values that can trigger secret
+  scanners or normalize credential-like test data.
 - Store deployment secrets in the hosting platform's secret manager and limit
   access to the services/jobs that need each secret.
 - Rotate credentials immediately if exposed; do not copy credentials into
