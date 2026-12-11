@@ -39,14 +39,14 @@ Every event needs a unique identifier and event code, name, venue, category,
 date/time, ticket price, and available-ticket inventory. Event codes must be
 unique even when an event is updated.
 
-### Access-control ambiguity to resolve
+### Access-control ambiguity — resolved by ADR-002
 
 The assessment groups the event routes under a “Protected” heading, but does
-not separately spell out access for event listing/search. The product proposal
-currently allows visitors to browse events and requires authentication for
-booking and personal bookings. Resolve and record this decision before
-implementing event read routes; do not silently treat the heading as either
-proof that all reads are private or permission to expose every route.
+not separately spell out access for event listing/search. ADR-002 resolves
+this ambiguity: `GET /api/events` and `GET /api/events/search` are public;
+mutating event routes require authentication and the administrator role.
+Booking and personal-booking routes remain authenticated. This decision does
+not authorize access to private user or booking data.
 
 ## Business rules and acceptance checks
 

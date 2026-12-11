@@ -42,7 +42,7 @@ The assessment specification requires a full-stack Event Ticket Booking System. 
 - **Rationale:** Directly satisfies the assessment PDF examples while preventing arbitrary unstructured categories that would degrade search and filter reliability.
 
 ### Decision 7: Financial Precision and Money Representation
-- **Decision:** All prices (unit ticket price and booking total price) are stored as fixed-precision `DECIMAL(10, 2)` in PostgreSQL and handled with fixed-point arithmetic in TypeScript. Binary floating-point numbers (`number` with floats) are prohibited for financial calculations. Currency is not specified by the assessment and remains an open product decision before price presentation or payment behavior is implemented.
+- **Decision:** All prices (unit ticket price and booking total price) are stored as fixed-precision `DECIMAL(10, 2)` in PostgreSQL and handled with fixed-point arithmetic in TypeScript. Binary floating-point numbers (`number` with floats) are prohibited for financial calculations. The repository owner selected **INR** as the single v1 currency. The event API accepts and returns decimal strings, such as `"99.50"`, so JavaScript numeric conversion cannot silently round the amount. The currency is not repeated on each event while all v1 events use INR.
 - **Rationale:** Floating-point math introduces rounding inaccuracies (e.g., `0.1 + 0.2 = 0.30000000000000004`), which violates accounting integrity.
 
 ### Decision 8: Event Deletion and Historical Booking Preservation
@@ -90,6 +90,15 @@ The assessment specification requires a full-stack Event Ticket Booking System. 
 - **Consequence/trade-off:** Process-local counters are appropriate only for a single local API process. Before a production multi-instance deployment, configure a shared limiter store and explicitly trusted proxy boundaries; this implementation alone is not production-ready. Event/search, booking, and admin routes must define their own policy when implemented. A controller-scoped guard avoids throttling health and unrelated routes.
 
 ---
+
+### Decision 13: Event Administration API and Lifecycle Contracts (P3-01)
+- **Decision:** Event creation requires a future start instant; the admin form interprets `datetime-local` input in the administrator's browser timezone and converts it to an ISO UTC instant. The API requires an explicit timezone offset and PostgreSQL stores the resulting `TIMESTAMPTZ`. No venue timezone is persisted. An event's price is an INR decimal string at the API boundary and a `DECIMAL(10,2)` in PostgreSQL.
+- **Decision:** `PUT /api/events/:id` replaces the editable event fields (`eventCode`, `name`, `venue`, `category`, `startsAt`, and `ticketPrice`); inventory changes only through `POST /api/events/:id/add-seats`. An admin may correct a non-archived event after it starts, but cannot add seats after the event start. Archived events are immutable. Repeating an archive request succeeds without changing the original archive timestamp.
+- **Decision:** P3-01 does not add an admin list endpoint or table. The list/table work is deferred to P3-02/P5 and will depend on the public upcoming-events listing; this means past and archived events are not discoverable from that list. Revisit only if an explicit requirement for admin-wide history/management is approved.
+- **Decision:** Each event mutation route uses a configurable limit of 30 requests per 15 minutes per direct client IP. The limiter runs after authentication and admin-role checks. This is a local/single-process starting policy, not a production capacity claim. Multi-instance deployment requires shared limiter storage and an explicitly trusted proxy boundary.
+- **Rationale:** These contracts keep money exact, make event timestamps unambiguous at the persistence boundary, preserve historical bookings, and avoid adding an endpoint before the list/search slice. `PUT` replacement semantics match the HTTP method; a separate partial-update method is not part of the assessment scope.
+- **Trade-offs:** Browser-local time avoids an extra venue-timezone field and dependency, but does not preserve venue-local intent and can produce different displayed wall times across time zones. Decimal strings are less convenient than JSON numbers but preserve exact decimal intent. The deferred list means past/archived events have no admin UI discovery path for now. IP limits can group administrators behind a NAT and the in-memory store cannot protect multiple API replicas.
+- **Security:** Admin role checks and DTO allowlists remain backend-enforced. Rate limiting uses direct peer IP because Express proxy trust is disabled; do not trust forwarded headers until a known proxy boundary is configured. The same quota is applied independently to each mutation endpoint, consistent with the project's per-route policy.
 
 ## 3. Consequences
 

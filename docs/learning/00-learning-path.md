@@ -46,6 +46,10 @@ Each principle will be shown in a small booking-system example, along with a del
 
 See [Lesson 2: OOP and SOLID from first principles](02-oop-and-solid.md).
 
+Continue with [Lesson 3: administrator event management](03-admin-event-management.md)
+to follow the verified P3-01 API, validation, authorization, persistence, and
+testing boundaries.
+
 ### D. Connect design to implementation
 
 1. Layered architecture and dependency direction.

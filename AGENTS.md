@@ -229,16 +229,17 @@ or production-ready while required controls are only planned.
 
 ## GitHub, commit, and push workflow
 
-- Implement each feature or independently reviewable change slice on its own
-  branch. Do not put a different feature on an existing feature branch, and do
-  not implement features directly on `main`.
+- Use one feature branch per implementation phase. Keep every work-item card
+  for that phase on the same branch and execute the cards serially; start a
+  new branch when starting the next phase. Do not implement feature work
+  directly on `main`.
 - Start a branch from the intended up-to-date base branch and use a clear name
   such as `feature/<short-name>`, `fix/<short-name>`, or
   `docs/<short-name>`. Check the current branch and worktree first. Preserve
   uncommitted and untracked user work; do not switch branches if doing so could
   overwrite or mix that work without a safe, understood plan.
-- Keep each branch scoped to one feature/change. If new unrelated work appears,
-  stop and preserve it for its own branch instead of silently adding it.
+- Keep each branch scoped to one phase. If unrelated work from another phase
+  appears, stop and preserve it for that phase instead of silently adding it.
 - Do not merge a feature branch into `main` or delete a branch unless the user
   explicitly asks. Report the branch name and whether it is local, pushed, or
   merged based on actual Git state.

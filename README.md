@@ -4,7 +4,7 @@ A full-stack event ticket booking application developed from the Incubyte Event 
 
 ## Project status
 
-**Phase 2 is verified on `feature/phase-2-auth-abuse-controls`.** Auth persistence is PostgreSQL-tested, and registration/login have configurable per-IP limits with a 100 KiB JSON body cap. The limiter uses in-memory single-process storage, so production multi-instance protection is not established. The original P1 worktree remains intact. Auth forms are not routed or connected to an SPA session yet. See [current project status](docs/development/current-status.md) and the [implementation plan](docs/development/implementation-plan.md).
+**Phase 2 and P3-01 administrator event management are verified; P3-02 event discovery/search is next** on `feature/phase-3-events`. P3-01 provides protected event mutation APIs and tested standalone admin form components. Its contract uses INR decimal-string prices, browser-local admin time converted to UTC, and configurable per-IP mutation limits. The forms are not yet routed or connected to an API/session; public listing/search and booking are also pending. The in-memory limiter is single-process only. See [current project status](docs/development/current-status.md) and the [implementation plan](docs/development/implementation-plan.md).
 
 ## Product overview
 
@@ -75,7 +75,7 @@ docker compose up -d postgres
 pnpm dev
 ```
 
-The web development server is available at `http://localhost:5173`; the API listens on `http://localhost:3000` and exposes process liveness at `http://localhost:3000/api/health` and database readiness at `http://localhost:3000/api/health/ready`. PostgreSQL runs locally on port `5432`. Registration/login persist users through Prisma/PostgreSQL and are covered by migration-backed integration tests. Event and booking APIs are not implemented yet.
+The web development server is available at `http://localhost:5173`; the API listens on `http://localhost:3000` and exposes process liveness at `http://localhost:3000/api/health` and database readiness at `http://localhost:3000/api/health/ready`. PostgreSQL runs locally on port `5432`. Registration/login persist users through Prisma/PostgreSQL and are covered by migration-backed integration tests. Admin event mutation APIs are implemented; public event discovery and booking APIs are not. Frontend journeys, including routing the standalone auth/admin forms, are also pending.
 
 The root `.env` is for Docker Compose; `backend/.env` is for backend runtime configuration. Both are ignored by Git. The frontend currently needs no environment file because it has no API client configuration yet. See [environment configuration notes](docs/development/environment-configuration.md) before adding values.
 
@@ -111,10 +111,10 @@ pnpm typecheck
 pnpm build
 ```
 
-These are not the final assessment test report. Phase 2 has backend unit,
-mocked HTTP, auth-form UI, and PostgreSQL integration tests. No event/booking
-behavior is complete; production multi-instance rate limiting is also not
-established.
+These are not the final assessment test report. Phase 2 and P3-01 have
+backend unit, mocked HTTP, UI, rate-limit, and PostgreSQL integration tests.
+Event discovery and booking behavior are not implemented; production
+multi-instance rate limiting is also not established.
 
 ## Engineering approach
 

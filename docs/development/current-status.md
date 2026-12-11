@@ -7,18 +7,22 @@ planned functionality. It contains no local environment values or credentials.
 
 ## Current phase
 
-**Phase 2 is verified** on `feature/phase-2-auth-abuse-controls`: P2-01 auth
-and PostgreSQL persistence, and P2-02 auth-route abuse controls, are complete.
-The verified P1-01 migration and test harness were copied into this Phase 2
-branch without merging the P1 branch; the original P1 worktree remains intact.
-This does not make the application production-ready: the limiter is
-single-process in-memory and event/booking routes do not exist yet.
+**Phase 2 is verified; P3-01 administrator event management is verified and
+P3-02 event discovery/search is next** on local branch
+`feature/phase-3-events`. P3-01 delivers protected event mutation APIs and
+tested, standalone form components. The decisions include INR decimal-string
+prices, browser-local admin time converted to UTC, deferred list/table work,
+correction of non-archived past events without adding seats, and a configurable
+30-per-15-minute per-IP limit on each mutation route. The form components are
+not routed or connected to an API/session. This does not make the application
+production-ready: the limiter is single-process in-memory, and discovery,
+booking, and complete browser journeys remain unimplemented.
 
 See the [assessment and repository audit](project-audit.md) for a
 requirement-by-requirement point-in-time implementation status and prioritized
 gaps. The [end-to-end implementation plan](implementation-plan.md) records
-the P1/P2 branch boundary, verification evidence, dependencies, and P2-01
-execution plan.
+phase branch policy, the P3-01 execution plan and approved contracts,
+dependencies, and verified implementation evidence.
 
 ## Verified and established
 
@@ -40,22 +44,29 @@ execution plan.
   - Configured `@prisma/engines` and `prisma` build approvals in `pnpm-workspace.yaml` (P0-02).
   - Authored comprehensive Domain Low-Level Design (LLD), database ERD, transaction sequence diagrams, and REST API specification in `docs/architecture/domain-low-level-design.md` (P0-03).
 
-## Implemented but not yet fully verified
+## Implemented features and remaining scope
 
 - Prisma schema for `User`, `Event`, and `Booking`, Prisma 7 configuration,
   generated-client workflow, NestJS database provider, liveness/readiness
   routes, and the versioned initial migration are present in this P2 worktree.
   The original P1 worktree remains preserved separately.
+- P3-01 administrator event mutation routes and callback-driven create/edit,
+  add-seats, and archive components are verified. No P3 schema migration was
+  needed. The APIs are protected and validated; PostgreSQL tests verify exact
+  price persistence, duplicate-code conflicts, inventory changes, archive
+  idempotency, and booking-history preservation. The components remain
+  unrouted until P5.
 - Auth registration/login persistence is verified against PostgreSQL with
   Argon2id hashes, normalized unique email, safe DTOs, and token issuance.
   The admin seed is implemented but has not been run.
-- Routed SPA/session integration remains assigned to P5. Event CRUD/search,
-  bookings, concurrency-safe inventory, production shared rate-limit storage,
+- Public event listing/search is assigned to P3-02; booking behavior and
+  concurrency-safe reservations are assigned to P4. Routed SPA/session
+  integration remains assigned to P5. Shared production rate-limit storage
   and deployment controls are not complete.
 - P2-02 applies 5 registration and 10 login requests per 15 minutes per IP,
   validates environment overrides, returns `429`/`Retry-After`, and caps JSON
   bodies at 100 KiB. The in-memory limiter is limited to one API process;
-  future public event/booking routes need their own policies.
+  future public search and booking routes need their own policies.
 - `pnpm --filter @event-booking/backend test:postgres` passed on this branch:
   the initial migration applied and all 11 PostgreSQL tests passed (7
   persistence/readiness and 4 auth persistence cases). This does not verify
@@ -65,10 +76,15 @@ execution plan.
   passed (11 PostgreSQL tests); lint, typecheck, build, and diff checks passed.
   Exact evidence and pre-existing lint warnings are recorded in the P2-02
   implementation-plan card.
+- P3-01 checks passed: backend unit tests (44), frontend tests (19), backend
+  HTTP tests (32), and PostgreSQL integration tests (15); backend/frontend
+  typechecks and builds, both linters, and `git diff --check` passed. Backend
+  lint still reports two pre-existing `unbound-method` warnings in
+  `app.controller.spec.ts`. See the P3-01 card for exact commands and scope.
 
 ## Next recommended work
 
-1. Begin P3-01 event management with a saved, reviewed work-item plan.
+1. Proceed to P3-02 event discovery/search on `feature/phase-3-events`.
 2. Resolve/verify the existing `@nestjs/jwt@11.0.2` peer range warning against
    installed NestJS 12 before production exposure.
 3. Confirm database URL roles: pooled runtime connection and direct migration

@@ -84,8 +84,9 @@ Assume no prior knowledge. Teach the concepts and worked examples first, include
 
 - Prefer cohesive modules and explicit dependencies; apply SOLID where it improves separation and testability, not as a reason to add abstractions without a use case.
 - Keep controllers thin, use cases explicit, and domain rules independent of UI.
-- Implement each feature/change slice on its own branch; keep `main` free of
-  direct feature work and preserve uncommitted files when changing branches.
+- Use one branch per phase; keep every work-item card in a phase on that branch
+  and start a new branch for the next phase. Keep `main` free of direct
+  feature work and preserve uncommitted files when changing branches.
 - Use integration tests for database transactions and constraints; mocks alone cannot prove inventory correctness.
 - Do not commit credentials, local database files, generated coverage, or fabricated test evidence.
 - Record actual commands and outcomes in README only after they have been run and verified.

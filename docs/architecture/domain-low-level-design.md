@@ -28,7 +28,7 @@
   - `venue`: String (1–200 chars, trimmed)
   - `category`: Enum (`CONCERT` | `CONFERENCE` | `SPORTS` | `THEATRE` | `OTHER`)
   - `startsAt`: DateTime (UTC instant, must be in the future at creation)
-  - `ticketPrice`: Decimal(10, 2) (non-negative, $\ge 0.00$)
+  - `ticketPrice`: INR Decimal(10, 2) (non-negative, $\ge 0.00$)
   - `availableTickets`: Integer (Check constraint: $\ge 0$)
   - `isArchived`: Boolean (Default `false`; soft delete)
   - `archivedAt`: DateTime (Nullable UTC)
@@ -37,8 +37,16 @@
 - **Invariants:**
   - `eventCode` is globally unique across all active and archived events.
   - `availableTickets` must never drop below 0.
+  - A new event must start in the future. A non-archived event may be corrected after it starts, but inventory cannot be added after start.
   - An event whose `startsAt <= now()` cannot receive new bookings.
   - Archived events cannot receive new bookings.
+  - Archived events are immutable; repeating an archive request preserves the original `archivedAt`.
+
+### Event time and money API representation
+
+- The admin UI uses a `datetime-local` field interpreted in the administrator's browser timezone. It converts the selected local value to an ISO-8601 UTC timestamp before sending it to the API. The API requires an explicit timezone designator and persists the resulting instant in PostgreSQL `TIMESTAMPTZ`.
+- No event/venue timezone is persisted in v1. A viewer's browser timezone determines the displayed wall time; daylight-saving ambiguity/nonexistent local times follow browser date-time behavior. This is a deliberate simplicity trade-off, not venue-timezone support.
+- Ticket amounts are INR. The API accepts and returns decimal strings such as `"99.50"`; persistence uses `Decimal(10,2)`. Do not parse ticket amounts into JavaScript `number` for arithmetic or wire serialization.
 
 ### 1.3 Booking Entity
 - **Attributes:**
@@ -346,6 +354,12 @@ All endpoints prefix: `/api`.
 
 ### 4.2 Events Endpoints
 
+All event mutation endpoints require a valid admin bearer token and apply
+`EVENT_MUTATION_RATE_LIMIT` per endpoint and direct client IP (default 30
+requests per `EVENT_MUTATION_RATE_TTL_MS`, default 15 minutes). The limiter
+runs after authentication and role checks and returns `429 Too Many Requests`
+with `Retry-After`. The current in-memory store is single-process only.
+
 #### `GET /api/events`
 - **Access:** Public
 - **Query Parameters:**
@@ -399,11 +413,11 @@ All endpoints prefix: `/api`.
     "venue": "Convention Hall A",
     "category": "CONFERENCE",
     "startsAt": "2026-12-15T18:00:00.000Z",
-    "ticketPrice": 99.50,
+    "ticketPrice": "99.50",
     "availableTickets": 150
   }
   ```
-- **Response (201 Created):** Full created event object.
+- **Response (201 Created):** Full created event object with `ticketPrice` as an INR decimal string.
 - **Error Responses:**
   - `400 Bad Request`: Invalid fields or `startsAt` in the past.
   - `401 Unauthorized`: Missing/invalid token.
@@ -412,13 +426,15 @@ All endpoints prefix: `/api`.
 
 #### `PUT /api/events/:id`
 - **Access:** Protected (`ADMIN` only)
-- **Request Body:** Update fields (`eventCode`, `name`, `venue`, `category`, `startsAt`, `ticketPrice`).
+- **Request Body:** Full replacement of editable fields (`eventCode`, `name`, `venue`, `category`, `startsAt`, `ticketPrice`); all fields are required. `ticketPrice` is an INR decimal string. Inventory is not edited here.
 - **Response (200 OK):** Updated event object.
 - **Error Responses:** `400`, `401`, `403`, `404`, `409`.
+- **Lifecycle:** A non-archived event can be corrected after its start. Archived events cannot be updated.
 
 #### `DELETE /api/events/:id`
 - **Access:** Protected (`ADMIN` only)
 - **Behavior:** Sets `isArchived: true` and `archivedAt: now()`.
+- **Idempotency:** If already archived, return the same success response and preserve the original `archivedAt`.
 - **Response (200 OK):**
   ```json
   {
@@ -429,12 +445,14 @@ All endpoints prefix: `/api`.
 
 #### `POST /api/events/:id/add-seats`
 - **Access:** Protected (`ADMIN` only)
+- **Lifecycle:** Only future, non-archived events can receive inventory.
 - **Request Body:**
   ```json
   {
     "seats": 50
   }
   ```
+- The `seats` value must be a positive bounded integer; reject additions that would exceed PostgreSQL's signed 32-bit integer maximum.
 - **Response (200 OK):**
   ```json
   {

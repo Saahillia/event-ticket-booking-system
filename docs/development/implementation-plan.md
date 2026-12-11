@@ -54,9 +54,8 @@ than infer likely behavior.
   architecture/data/API decisions, UI states, security review, test boundaries,
   documentation, and risks have been planned. A card with a material unresolved
   decision is blocked until the decision is recorded.
-- Give every feature or independently reviewable change slice its own branch;
-  never mix a second feature into that branch or implement feature work on
-  `main`. Use a clear name such as `feature/<short-name>` and preserve existing
+ test  phase branch and are executed serially; start a new branch for the next
+  phase. Keep `main` free of feature work and preserve existing
   uncommitted/untracked work before any branch switch.
 - For behavior, write a meaningful failing test first, implement the smallest
   complete change, then refactor with tests passing.
@@ -85,20 +84,20 @@ ADR before implementing the affected endpoint or behavior.
 
 | Decision | Current proposal | When needed |
 |---|---|---|
-| Event list/search access | Product scope proposes public browsing; assessment labels event routes “Protected.” Keep reads public only after explicitly recording the resolution. | Before event read routes. |
+| Event list/search access | ADR-002 resolves event listing/search as public and event mutations as admin-only. | Follow this contract in P3-02. |
 | Browser authentication | Short-lived JWT bearer token held only in application memory; no refresh token in the first release. A reload may require sign-in again. This avoids persistent browser token storage but has a usability trade-off. | Before auth UI/session code. |
 | JWT contract | Define only required claims, issuer, audience, expiry, signing-key configuration, startup validation, rotation, and logout/revocation behavior. Never use a committed secret or frontend secret. | Before token issuance/verification. |
 | Admin provisioning | Controlled one-time seed/CLI/operational flow; public registration always creates attendee role. Do not put a bootstrap password in source or sample files. | Before seed/admin access. |
-| Event code | Proposed trim + uppercase normalization and case-insensitive uniqueness. | Before event schema/API. |
-| Event date/time | Accept an ISO-8601 timestamp with an explicit offset, normalize to UTC for storage, display in the user's locale. | Before event forms/API. |
-| Event categories | PDF examples include concert, conference, sports, and theatre; decide whether v1 uses a fixed list or admin-configurable values. Do not invent categories. | Before event schema/form/search. |
+| Event code | ADR-002 selects trim + uppercase normalization and global uniqueness. | Implemented for P3-01; use in P3-02. |
+| Event date/time | ADR-002 and P3-01 select an explicit-offset UTC API timestamp; the admin form interprets `datetime-local` in the administrator's browser timezone. | Implemented for P3-01; retain in P3-02. |
+| Event categories | ADR-002 selects fixed `CONCERT`, `CONFERENCE`, `SPORTS`, `THEATRE`, and `OTHER` values. | Implemented for P3-01; use in P3-02. |
 | Account fields/API payloads | PDF requires registration/login but does not define exact DTO field names, response shape, or validation limits. Specify email/user identifier and password fields, normalization, and response contract in the API LLD. | Before auth API/UI. |
-| Price/currency | PDF requires ticket price and booking total but does not define currency or decimal scale. Select and document both before schema/forms; never use floating point. | Before event/booking schema/UI. |
+| Price/currency | ADR-002 selects INR, `Decimal(10,2)` persistence, and decimal-string API values; never use floating point. | Implemented for P3-01; use for P3-02/P4. |
 | Search semantics | Define partial/exact matching, case handling, date-range inclusivity, combined-filter behavior, sort order, and pagination contract. | Before search API/UI. |
 | HTTP error contract | PDF requires clear errors but does not prescribe status/body formats. Document validation, authentication, authorization, duplicate, not-found, inventory-conflict, and rate-limit responses. | Before API implementation. |
-| Event removal | Preserve historical bookings; archive/unlist an event when referenced by bookings. | Before delete endpoint/schema constraints. |
+| Event removal | ADR-002 selects soft archival, idempotent repeat archive, and booking-history preservation. | Implemented and PostgreSQL-tested in P3-01. |
 | Inventory model | Keep available inventory as a nonnegative integer; adding seats increases it. Decide whether a separate total capacity is needed before schema. | Before event/booking schema. |
-| Rate limiting | Route-specific configurable limits. Local single-process development may use in-memory storage; use shared storage before multi-instance deployment. Choose values from threat/traffic needs and verify 429 behavior. | Before exposing public endpoints; shared store before replicas. |
+| Rate limiting | P2-02 selects auth limits; P3-01 selects 30 requests per 15 minutes per direct IP per event mutation route. Shared storage is required before multi-instance deployment; P3-02/P4 still need route policies. | Implemented and HTTP-tested for auth and P3-01 routes; before P3-02/P4 and shared storage before replicas. |
 | Pagination/search bounds | Use bounded pagination and filter lengths/ranges; select defaults and maximums in the API contract, then tune from realistic usage. | Before event listing/search. |
 | Production target | Assessment permits deployment as optional. Decide hosting and production scope before creating deployment infrastructure; if public, all release gates apply. | Before deployment exposure. |
 
@@ -110,16 +109,17 @@ implement those reads until the decision is recorded.
 
 ### Current phase status snapshot
 
-Snapshot date: **2026-12-11**. This is based on repository inspection, not a
-test run. “Partial” means foundation or documentation exists but the phase's
-product acceptance criteria are not satisfied.
+Snapshot date: **2026-12-11**. Work-item statuses are based on inspectable
+implementation and the test evidence cited in each card. “Partial” means
+foundation or documentation exists but the phase's product acceptance criteria
+are not satisfied.
 
 | Phase | Current status | Evidence / remaining work |
 |---|---|---|
 | 0. Product, repository, and design readiness | **Partial** | Assessment/scope/HLD/security docs, Domain LLD/API specs, and workspace exist. P0-02 clean-checkout setup has not been verified from a fresh clone, and P0-04 licensing/visibility remains blocked. |
 | 1. Persistence and test foundation | **Verified on P1 and integrated on P2** | The original P1 worktree remains intact. Its migration and guarded test harness were copied into the P2 branch; the clean test database migration and seven persistence/readiness tests pass there. |
-| 2. Authentication, identity, and abuse controls | **Verified** | P2-01 PostgreSQL-backed authentication and P2-02 auth-route abuse controls are verified on `feature/phase-2-auth-abuse-controls`. Event/booking route controls are assigned to their future feature cards; production multi-instance rate limiting remains a release gate. |
-| 3. Events API and discovery | **Not started** | No event routes, persistence, search, or event UI. |
+| 2. Authentication, identity, and abuse controls | **Verified** | P2-01 PostgreSQL-backed authentication and P2-02 auth-route abuse controls are verified on `feature/phase-2-auth-abuse-controls`. P3-01 event mutation limits are also verified; P3-02/P4 policies and production multi-instance storage remain. |
+| 3. Events API and discovery | **In progress** | P3-01 administrator mutation API and standalone form components are verified on `feature/phase-3-events`; P3-02 public listing/search has not started. |
 | 4. Booking transaction and attendee booking | **Not started** | No booking routes, transaction, price snapshot, owner cancellation, or concurrency evidence. |
 | 5. Frontend journeys and accessibility | **Partial foundation only** | Static React/Tailwind starter screen and render test exist; no functional routes or user journeys. |
 | 6. Hardening, CI, and release readiness | **Partial documentation only** | Security baseline, audit, and AI/developer rules exist; application controls, CI, scans, and operational runbooks are not implemented. |
@@ -145,7 +145,7 @@ wording remains in [assessment traceability](../requirements/assessment-traceabi
 | Objective: design/build/test full-stack event ticket booking system; API, database, frontend, testing, AI-supported workflow | P0-01 through P8-01 | Full delivery; AI transparency and integrity are in P8-01 and repository rules. |
 | Allowed Node.js/TypeScript + Express/NestJS and persistent database; React SPA with HTML5, CSS3, Tailwind | P0-02, P0-03, P1-01, P5-01 | Existing accepted stack is retained. In-memory database is never the application persistence. |
 | `POST /api/auth/register`, `POST /api/auth/login`, token authentication | P2-01 | Exact assessment routes; password hashing and hardening are project security requirements. |
-| `POST /api/events` admin create; `GET /api/events` upcoming; `GET /api/events/search` filters; `PUT /api/events/:id`; `DELETE /api/events/:id`; `POST /api/events/:id/add-seats` admin | P3-01, P3-02 | Delete behavior must preserve history per product decision; list/search access ambiguity stays blocked until decided. |
+| `POST /api/events` admin create; `GET /api/events` upcoming; `GET /api/events/search` filters; `PUT /api/events/:id`; `DELETE /api/events/:id`; `POST /api/events/:id/add-seats` admin | P3-01, P3-02 | Delete preserves history; ADR-002 resolves public list/search access, with protected admin mutations. |
 | `POST /api/events/:id/book` with `{ "tickets": number }` | P4-01 | Server-authenticated attendee; inventory decreases only on success. |
 | `GET /api/bookings/me`; `POST /api/bookings/:id/cancel` owner only | P4-02 | Must not return another user's bookings; cancellation before start and once only. |
 | Event ID, unique event code, name, venue, category, date/time, price, available seats | P0-03, P1-01, P3-01 | Exact required information; normalization and schema representation are decisions to record, not guessed. |
@@ -207,9 +207,10 @@ negative cases.
 
 ### Milestone 3 — Events API and discovery UI
 
-**Work:** admin create/update/archive and add inventory; event list/search by
-name, venue, category, date range, and price; bounded pagination; safe event
-response DTOs; attendee event browsing and admin event forms.
+**Work:** P3-01 delivers admin create/update/archive and add inventory plus
+standalone form components. P3-02 adds event list/search by name, venue,
+category, date range, and price; bounded pagination; safe public event
+responses; and attendee discovery. Routed admin management remains in P5.
 
 **Acceptance:** unique event code remains unique on create/update; input is
 bounded and validated; only admins mutate event data/inventory; listing/search
@@ -692,20 +693,126 @@ the original plan after the implementation and represent it as pre-planning.
 
 ### P3-01 — Administrator event management
 
-- **Status:** Not started
+- **Status:** Verified on `feature/phase-3-events`
+- **Execution plan and rationale (2026-12-11):**
+  - **Scope:** Implement the admin event write API (`POST /api/events`,
+    `PUT /api/events/:id`, `DELETE /api/events/:id` as archive, and
+    `POST /api/events/:id/add-seats`) plus accessible create/edit, add-seats,
+    and archive-confirmation components. Do not implement public
+    search/list filters (P3-02), an admin-only list endpoint, booking
+    transactions (P4), or routed API/session journeys (P5) in this card.
+  - **Acceptance:** An authenticated admin can create, edit, archive, and add
+    inventory to events; an attendee or anonymous caller cannot mutate them.
+    Runtime DTO validation enforces field allowlists and bounds. Event codes
+    are normalized and unique across active/archived records; prices are
+    INR fixed-decimal strings at the API boundary and persist as Decimal;
+    browser-local event times are converted to UTC instants; archiving
+    preserves historical booking references. Duplicate, invalid, missing,
+    and forbidden requests return safe API errors. Components expose pending,
+    validation, duplicate-code, failure, and archive-confirmation states;
+    server authorization remains authoritative.
+  - **Dependencies/evidence:** P0-01 decisions, P1-01 PostgreSQL schema and
+    migration, and P2-01 authentication/role guards are verified. The current
+    Prisma `Event` model already contains the event fields, archive state,
+    unique code, decimal price, and database inventory constraints; reuse it
+    unless an approved decision demonstrates a schema gap. No schema migration
+    is assumed. The `@nestjs/jwt` peer-range warning remains a pre-production
+    item, not an event API design choice.
+  - **Affected layers/files:** Add an `EventsModule` and thin controller,
+    validated request/response DTOs, an application service using the existing
+    Prisma boundary, admin role guards, PostgreSQL and HTTP tests, and focused
+    frontend event-form components/tests. Update ADR-002, the event API/LLD,
+    status, README, and security audit. Keep full route/session integration
+    in P5.
+  - **API/data contract:** Owner decisions: one project currency, INR; admin
+    date/time inputs use the administrator's browser-local timezone and are
+    converted to an explicit UTC ISO instant; `ticketPrice` is a decimal
+    string (for example `"99.50"`); no currency column is needed while v1
+    uses one currency. The admin table/list endpoint is deferred to P3-02/P5
+    and uses the public upcoming list; no new admin list endpoint is added
+    here. Non-archived past events may be corrected, but inventory cannot be
+    added after start; archived events are immutable and repeated archive
+    requests are idempotent. Each event mutation route uses a configurable
+    limit of 30 requests per 15 minutes per direct client IP. Use the existing
+    code/category/archive rules and Decimal(10,2). `PUT` requires the full set of editable fields;
+    inventory is changed only through add-seats. Never accept role, archive
+    metadata, or audit identity from the client.
+  - **UI states/interactions:** Create/edit fields, fixed category selection,
+    browser-local date/time input, exact decimal price input, initial
+    inventory on create, add-seats action, duplicate-code feedback,
+    recoverable server errors, and a two-step archive confirmation. The
+    current frontend has no router or API session; P3 delivers accessible,
+    callback-driven components and tests, while P5 wires authenticated
+    journeys. The list/table is deferred as selected; the public upcoming list
+    will not expose past or archived events, so those records have no admin
+    list path in this slice.
+  - **Security/privacy:** Protect event mutation routes with
+    `JwtAuthGuard` and `RolesGuard(Role.ADMIN)`; validate UUID path IDs and
+    every DTO at runtime; parameterize persistence; prevent mass assignment;
+    use clear 400/401/403/404/409 failures; do not log secrets or unnecessary
+    personal data. Apply the selected 30-per-15-minute-per-route IP limit after
+    authentication and admin-role checks, using direct peer IP because
+    Express proxy trust remains disabled. This avoids anonymous callers
+    consuming an administrator's route quota. The in-memory limiter is
+    local/single-process only; shared storage and trusted proxy configuration
+    remain production requirements.
+    Test PostgreSQL uniqueness and archive/history behavior, not just mocks.
+  - **Verification:** Add failing tests first. Cover valid and invalid DTOs,
+    unauthenticated/attendee/admin access, duplicate codes on create/update,
+    route throttling and `Retry-After`, inventory bounds, archive behavior
+    with existing bookings, and expected HTTP responses. Use the guarded
+    PostgreSQL suite for real uniqueness, check/FK constraints, and history
+    preservation; test form accessibility, local-time conversion, validation,
+    confirmation, and failure states. Run focused tests, the PostgreSQL
+    suite, lint, typecheck, build, and diff review.
+  - **Alternatives/trade-offs:** Keep the existing NestJS modular-monolith
+    boundary instead of a separate service. Follow the local `UsersService`
+    pattern with orchestration in an application service and `PrismaService`
+    persistence; avoid an unused generic repository layer. Preserve the
+    agreed archive behavior rather than hard deletion. Do not add a new
+    timezone or money dependency until the corresponding contract and need
+    are approved.
+  - **Migration/rollback:** The current Event schema appears sufficient, so
+    the planned path is migration-free. If implementation reveals a needed
+    schema change, stop and update this plan/LLD before generating a guarded
+    additive migration. Roll back only P3-01 changes on this phase branch;
+    never reset the database or discard user data.
+  - **Approved decisions:** INR currency; administrator browser-local time
+    entry converted to UTC; decimal-string price contract; list/table deferred
+    to P3-02/P5 without an admin-only endpoint; corrections allowed on
+    non-archived past events but no seat additions after start; archived
+    events immutable with idempotent archive; configurable 30 requests per
+    15 minutes per direct client IP per mutation route. These decisions are
+    recorded in ADR-002 and the domain LLD.
+- **Verification evidence (2026-12-11):** The initial HTTP test observed the
+  expected red state (event route returned 404 instead of 401); after
+  implementation, backend unit tests passed (44), frontend tests passed
+  (19), backend HTTP tests passed (32), and PostgreSQL integration tests
+  passed (15). The guarded PostgreSQL runner applied the initial migration and
+  verified exact decimal persistence, concurrent duplicate-code conflict
+  mapping, inventory addition, archive idempotency, and booking-history
+  preservation. Backend/frontend typechecks, both builds, and frontend lint
+  passed. Backend lint passed with two pre-existing `unbound-method` warnings
+  in `backend/src/app.controller.spec.ts`. `git diff --check` passed.
+  The admin components are tested but are not routed or connected to an API
+  session; that remains P5. No schema migration was needed.
+- **Phase 3 branch policy (owner decision, 2026-12-11):** Keep P3-01 and
+  P3-02 on the single local branch `feature/phase-3-events`, executing cards
+  serially. Use one new branch per later phase as well; do not branch for each
+  card within a phase.
 - **Outcome:** admins create, update, archive, and add inventory to event
   listings.
-- **UI:** admin event list/table or responsive cards; create/edit form for code,
-  name, venue, category, event date/time with offset, price and inventory;
-  explicit validation and duplicate-code conflict; add-inventory form; archive
-  confirmation that explains historical bookings are preserved. Attendee UI
-  must not receive admin controls as authorization.
+- **UI:** callback-driven accessible create/edit, add-inventory, and archive
+  confirmation components. Create includes initial inventory; edit does not
+  modify inventory. The admin list/table is deferred to P3-02/P5 and uses the
+  public upcoming list; no admin-only list endpoint is introduced here.
 - **API:** `POST /api/events`, `PUT /api/events/:id`, `DELETE /api/events/:id`,
   `POST /api/events/:id/add-seats` with the assessment's `{ "seats": number }`
   request; admin checks on every mutation. Create/update DTOs use the agreed
   event fields and are specified in the API contract.
-- **Data:** unique normalized event code; nonnegative inventory; fixed-precision
-  money; UTC instant; archive/delete policy preserving referenced bookings.
+- **Data:** unique normalized event code; nonnegative inventory; INR
+  fixed-precision money; browser-local entry converted to UTC instant;
+  archive/delete policy preserving referenced bookings.
 - **Security:** DTO allowlists/bounds, role guard, no client-supplied audit/user
   identity, safe conflict/not-found errors, parameterized persistence.
 - **Verification/done:** API tests cover valid/invalid inputs, duplicates on
