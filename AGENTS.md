@@ -65,8 +65,9 @@ with the implementation and label planned designs as planned.
 - Inspect the existing code, tests, documentation, and worktree before editing.
   Preserve user changes and avoid unrelated cleanup.
 - Derive focused acceptance criteria from the documented requirements.
-- Use test-first development for behavior: establish a meaningful failing test,
-  implement the smallest complete change, then refactor with tests passing.
+- Follow the assessment's test-first Red-Green-Refactor cycle for every
+  behavior change. The detailed evidence rules below are mandatory; a passing
+  test suite by itself does not demonstrate TDD.
 - Test business behavior at the right boundary. Mocks do not prove PostgreSQL
   transaction, constraint, or concurrency behavior; use PostgreSQL-backed
   integration tests for those claims.
@@ -84,8 +85,54 @@ with the implementation and label planned designs as planned.
 - Use pnpm and the existing workspace scripts. Explain and justify any new
   dependency before adding it.
 - Do not create commits unless asked. For an AI-assisted commit, follow the
-  assessment's co-author requirement and the repository's configured trailer
-  instruction. Do not invent AI usage or commit history.
+  assessment's co-author requirement: put two blank lines at the end of the
+  commit message, then `Co-authored-by: AI Tool Name <AI@users.noreply.github.com>`
+  using the truthful tool identity/address required by the assessment. Do not
+  credit a tool that did not contribute or invent AI usage/commit history.
+
+### Mandatory TDD sequence and evidence
+
+For each behavior change in a work item, use this sequence before editing
+production behavior:
+
+1. Select one documented acceptance criterion and add or refine the smallest
+   test that proves it. Review the existing implementation and tests first so
+   the test captures the required behavior rather than duplicating a passing
+   assertion.
+2. Run that focused test against the current implementation. Observe and
+   record a genuine behavioral failure (the expected assertion or response is
+   wrong). A compile error, missing dependency, database outage, or test setup
+   failure is not a valid Red result.
+3. Implement the smallest complete behavior change and rerun the same test.
+   Record the passing Green result.
+4. Refactor only after Green, then rerun the focused tests and the relevant
+   broader checks. Refactoring must preserve behavior.
+5. Record the exact command, test name, meaningful Red failure, Green result,
+   and refactor verification in the selected card of
+   [implementation-plan.md](docs/development/implementation-plan.md). Report
+   actual coverage only when a coverage command was run; do not invent a
+   coverage target or claim “high coverage” from test counts alone.
+
+The assessment expects the development pattern to be visible in genuine Git
+history. When the owner has authorized commits, keep the test-first and
+implementation steps in separate, descriptive commits on the current phase
+branch (for example, a test-only Red commit followed by the implementation
+Green commit, then a refactor commit when it is independently meaningful).
+Push only after the branch reaches Green and the required integration and
+quality checks pass. Identify an intentionally failing Red commit as such; do
+not say its checks passed. Never amend, rebase, reorder, or fabricate history
+to simulate a sequence that did not happen.
+
+If implementation or user changes already exist before test-first evidence is
+available, preserve them. Do not claim they followed TDD based on notes,
+test/code co-presence, or a later passing run. Record the evidence gap and use
+a genuine Red-Green-Refactor cycle for remaining behavior. If no honest Red
+case remains, report the earlier sequence as unverified instead of creating a
+contrived failing test.
+
+For documentation-only or other non-behavior changes, state why a Red-Green
+test cycle is not applicable; run relevant link, formatting, or consistency
+checks when available.
 
 ## AI and developer change gates
 

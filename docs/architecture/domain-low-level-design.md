@@ -214,41 +214,55 @@ model Booking {
 sequenceDiagram
   autonumber
   actor Attendee
-  participant Controller as EventsController
-  participant Service as BookingService
+  participant Controller as EventBookingsController
+  participant Service as BookingsService
   participant DB as PostgreSQL
 
   Attendee->>Controller: POST /api/events/:id/book { tickets: 2 } (Bearer JWT)
-  Controller->>Controller: Validate DTO (tickets >= 1) & Auth Guard (extract userId)
-  Controller->>Service: bookTickets(eventId, userId, tickets)
-  Service->>DB: BEGIN TRANSACTION (Read Committed)
+  Controller->>Controller: Validate UUID/body; JWT guard; require ATTENDEE; throttle
+  Controller->>Service: book(eventId, verifiedUserId, tickets)
+  Service->>DB: BEGIN Prisma transaction (Read Committed)
   Note over Service,DB: Atomic Conditional Inventory Reservation
-  Service->>DB: UPDATE events SET available_tickets = available_tickets - 2<br/>WHERE id = :id AND available_tickets >= 2<br/>AND starts_at > NOW() AND is_archived = false<br/>RETURNING id, ticket_price, starts_at
+  Service->>DB: Event.updateManyAndReturn: decrement by 2<br/>WHERE id matches, available_tickets >= 2,<br/>starts_at > transaction-time and is_archived = false<br/>RETURNING id, name, ticket_price
   alt Event does not exist or was archived
     DB-->>Service: 0 rows updated
     Service->>DB: ROLLBACK
-    Service-->>Controller: NotFoundException ("Event not found")
+    Service-->>Controller: NotFoundException (generic "Event not found")
     Controller-->>Attendee: 404 Not Found
   else Event has already started
     DB-->>Service: 0 rows updated (starts_at check failed)
     Service->>DB: ROLLBACK
     Service-->>Controller: BadRequestException ("Event has already started")
     Controller-->>Attendee: 400 Bad Request
-  else Insufficient tickets
+  else Insufficient inventory
     DB-->>Service: 0 rows updated (available_tickets < 2)
     Service->>DB: ROLLBACK
-    Service-->>Controller: ConflictException ("Not enough seats available")
+    Service-->>Controller: ConflictException ("Not enough tickets are available")
     Controller-->>Attendee: 409 Conflict
   else Update Succeeded
-    DB-->>Service: Updated row (id, ticketPrice = 50.00)
-    Note over Service,DB: Insert Booking with Snapshot
-    Service->>DB: INSERT INTO bookings (id, user_id, event_id, ticket_count,<br/>unit_price_at_booking, total_price, status, booked_at)<br/>VALUES (uuid, :userId, :eventId, 2, 50.00, 100.00, 'CONFIRMED', NOW())
-    DB-->>Service: Booking created
-    Service->>DB: COMMIT TRANSACTION
+    DB-->>Service: Updated row (id, name, ticketPrice = 50.00)
+    Service->>Service: Prisma.Decimal(50.00).mul(2)
+    alt Total exceeds DECIMAL(10,2)
+      Service->>DB: ROLLBACK (exception aborts transaction)
+      Service-->>Controller: BadRequestException
+      Controller-->>Attendee: 400 Bad Request
+    else Total is representable
+      Note over Service,DB: Insert booking with price snapshot in same transaction
+      Service->>DB: booking.create(userId, eventId, count,<br/>unitPriceAtBooking, totalPrice)
+      DB-->>Service: Booking created
+      Service->>DB: COMMIT TRANSACTION
+    end
     Service-->>Controller: BookingReceiptDTO
     Controller-->>Attendee: 201 Created (Booking details)
   end
 ```
+
+The implementation uses Prisma's typed `updateManyAndReturn` API rather than
+hand-built SQL. PostgreSQL applies the inventory predicate and decrement in one
+statement; the returned event price is the value copied into the booking. The
+event's start-time comparison is prepared inside the transaction callback.
+If receipt creation or the `DECIMAL(10,2)` total check fails, the transaction
+rolls back the inventory change.
 
 ### 3.2 Booking Cancellation Flow (One-Time Safe Restoration)
 
@@ -475,13 +489,18 @@ with `Retry-After`. The current in-memory store is single-process only.
 ### 4.3 Bookings Endpoints
 
 #### `POST /api/events/:id/book`
-- **Access:** Protected (Authenticated attendee)
+- **Access:** Protected (authenticated `ATTENDEE` role only; identity comes
+  from the verified JWT subject). A valid token with another role receives
+  `403 Forbidden`.
 - **Request Body:**
   ```json
   {
     "tickets": 2
   }
   ```
+- `tickets` must be a positive JSON integer no greater than `2,147,483,647`,
+  available inventory, or the largest quantity whose total fits
+  `DECIMAL(10,2)`.
 - **Response (201 Created):**
   ```json
   {
@@ -496,10 +515,19 @@ with `Retry-After`. The current in-memory store is single-process only.
   }
   ```
 - **Error Responses:**
-  - `400 Bad Request`: Invalid count, event has started, or event is archived.
+  - `400 Bad Request`: Invalid count, event has started, or booking total is
+    outside the supported decimal range.
   - `401 Unauthorized`: Not logged in.
-  - `404 Not Found`: Event not found.
+  - `403 Forbidden`: Authenticated caller is not an attendee.
+  - `404 Not Found`: Event is missing or archived (same response).
   - `409 Conflict`: Insufficient tickets available.
+  - `429 Too Many Requests`: Booking write rate limit exceeded.
+
+The booking write limit defaults to 10 requests per 15 minutes per direct peer
+IP and is configured with `BOOKING_RATE_LIMIT` and `BOOKING_RATE_TTL_MS`.
+Express proxy trust remains disabled. The in-memory limiter is single-process
+only; production multi-instance deployment needs shared storage and a
+deliberately configured trusted proxy boundary.
 
 #### `GET /api/bookings/me`
 - **Access:** Protected (Returns caller's bookings only)

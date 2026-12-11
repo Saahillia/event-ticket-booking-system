@@ -27,6 +27,8 @@ Do not put real passwords, signing keys, or production endpoints in `.env.exampl
 | `EVENT_MUTATION_RATE_TTL_MS` | `backend/.env`: event mutation rate-limit window for each route | Defaults to `900000` (15 minutes); must be a positive integer no greater than `2147483647` |
 | `EVENT_PUBLIC_RATE_LIMIT` | `backend/.env`: public event list/search requests per route and direct client IP | Defaults to `60`; must be a positive safe integer |
 | `EVENT_PUBLIC_RATE_TTL_MS` | `backend/.env`: public event read rate-limit window for each route | Defaults to `900000` (15 minutes); must be a positive integer no greater than `2147483647` |
+| `BOOKING_RATE_LIMIT` | `backend/.env`: attendee booking write requests per route and direct client IP | Defaults to `10`; must be a positive safe integer |
+| `BOOKING_RATE_TTL_MS` | `backend/.env`: booking write rate-limit window for each route | Defaults to `900000` (15 minutes); must be a positive integer no greater than `2147483647` |
 | `INITIAL_ADMIN_EMAIL` | `backend/.env`: initial administrator identity | Required only when explicitly running the admin seed; no default identity is supplied |
 | `INITIAL_ADMIN_PASSWORD` | `backend/.env`: initial administrator credential | Required only when explicitly running the admin seed; use a unique secret and never commit or log it |
 
@@ -38,11 +40,13 @@ The root file belongs to Docker Compose; the backend file belongs to the API pro
 
 The frontend calls the API through a relative `/api` URL; Vite proxies that path to `http://localhost:3000` during development. This avoids separate browser CORS configuration for local development and keeps the browser API origin same-origin. A future deployment that separates frontend and backend origins must configure routing and the backend CORS allowlist deliberately. If a public frontend API URL is later needed, remember that Vite exposes `VITE_*` values in browser bundles; they must never contain passwords or secrets.
 
-Auth, event mutation, and public event-read limits use an in-memory store and
-are reliable only for a single API process. Do not treat them as a production
-multi-instance control; deployment requires shared storage and trusted proxy
-configuration. The event mutation limiter runs after authentication and
-admin-role checks; public read routes have a separate per-route policy.
+Auth, event mutation, public event-read, and booking-write limits use an
+in-memory store and are reliable only for a single API process. Do not treat
+them as a production multi-instance control; deployment requires shared
+storage and trusted proxy configuration. Event mutation limits run after
+authentication and admin-role checks; booking write limits run after
+authentication and attendee-role checks; public read routes have a separate
+per-route policy.
 The backend explicitly limits JSON bodies to 100 KiB; this is a code-level
 bound rather than an environment override.
 

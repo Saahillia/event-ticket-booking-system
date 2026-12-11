@@ -4,7 +4,7 @@ A full-stack event ticket booking application developed from the Incubyte Event 
 
 ## Project status
 
-**Phase 2, P3-01, and P3-02 are verified** on `feature/phase-3-events`. P3-01 provides protected event mutation APIs and tested standalone admin form components. P3-02 adds public listing/search with bounded pagination and an owner-reviewed discovery page with accessible filters. Its approved presentation uses INR and Indian locale formatting while retaining each viewer's local timezone. The API/session wiring for admin forms remains P5; booking remains P4. Current throttling is single-process only. See [current project status](docs/development/current-status.md) and the [implementation plan](docs/development/implementation-plan.md).
+Phase 2 and P3-01/P3-02 are verified on `feature/phase-3-events`. P3-01 provides protected event mutation APIs and tested standalone admin form components. P3-02 adds public listing/search with bounded pagination and an owner-reviewed discovery page with accessible filters. P4-01 booking behavior passes HTTP, PostgreSQL, and component tests on the local `feature/phase-4-bookings` branch, but its work-item status remains Implemented—unverified because the required TDD chronology is not inspectable. P4-02 history/cancellation is blocked on two documented API decisions; the P4 branch is not yet pushed. The booking form remains unmounted until P5 provides session and route wiring. Current throttling is single-process only. See [current project status](docs/development/current-status.md) and the [implementation plan](docs/development/implementation-plan.md).
 
 ## Product overview
 
@@ -75,7 +75,7 @@ docker compose up -d postgres
 pnpm dev
 ```
 
-The web development server is available at `http://localhost:5173`; the API listens on `http://localhost:3000` and exposes process liveness at `http://localhost:3000/api/health` and database readiness at `http://localhost:3000/api/health/ready`. PostgreSQL runs locally on port `5432`. Registration/login persist users through Prisma/PostgreSQL and are covered by migration-backed integration tests. Admin event mutation APIs are implemented. The public event list/search API and discovery page are implemented and browser-reviewed in P3-02; existing filters are grouped behind a disclosure control. Booking APIs remain P4. Frontend session/routing for the standalone auth/admin forms remains P5.
+The web development server is available at `http://localhost:5173`; the API listens on `http://localhost:3000` and exposes process liveness at `http://localhost:3000/api/health` and database readiness at `http://localhost:3000/api/health/ready`. PostgreSQL runs locally on port `5432`. Registration/login persist users through Prisma/PostgreSQL and are covered by migration-backed integration tests. Admin event mutation APIs are implemented. The public event list/search API and discovery page are implemented and browser-reviewed in P3-02; existing filters are grouped behind a disclosure control. The P4-01 booking API and standalone components are implemented, but the form is not mounted until P5 session/routing work. P4-02 history/cancellation is blocked on its documented API decisions.
 
 The root `.env` is for Docker Compose; `backend/.env` is for backend runtime configuration. Both are ignored by Git. The frontend calls the same-origin `/api` path, which Vite proxies to the local backend during development, so it currently needs no frontend environment file. See [environment configuration notes](docs/development/environment-configuration.md) before adding values.
 
@@ -106,15 +106,18 @@ To stop the local PostgreSQL container later, run `docker compose down` from the
 ```bash
 pnpm test
 pnpm test:e2e
+pnpm --filter @event-booking/backend test:postgres
 pnpm lint
 pnpm typecheck
 pnpm build
 ```
 
-These are not the final assessment test report. Phase 2 and P3-01 have
-backend unit, mocked HTTP, UI, rate-limit, and PostgreSQL integration tests.
-Event discovery and booking behavior are not implemented; production
-multi-instance rate limiting is also not established.
+These are not the final assessment test report. P4-01 currently passes 57
+backend unit tests, 49 HTTP tests, 20 guarded PostgreSQL integration tests, and
+46 frontend tests; backend/frontend typechecks and builds pass. Backend lint
+retains two pre-existing warnings in `app.controller.spec.ts`. P4-02 and the
+complete routed booking journey remain incomplete, and production
+multi-instance rate limiting is not established.
 
 ## Engineering approach
 
@@ -145,6 +148,7 @@ multi-instance rate limiting is also not established.
 - [Beginner-first learning path](docs/learning/00-learning-path.md)
 - [Separate application boundaries lesson](docs/learning/01-application-boundaries.md)
 - [OOP and SOLID from first principles](docs/learning/02-oop-and-solid.md)
+- [Atomic ticket booking and price snapshots](docs/learning/04-atomic-ticket-booking.md)
 
 Each feature walkthrough will explain the problem, why the implementation approach was chosen over alternatives, relevant concepts and trade-offs, verification, and interview talking points. See the roadmap's guided learning format.
 

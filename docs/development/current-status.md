@@ -7,33 +7,37 @@ planned functionality. It contains no local environment values or credentials.
 
 ## Current phase
 
-**Phase 2, P3-01, and P3-02 are verified** on local branch
-`feature/phase-3-events`. P3-01 delivers protected event
-mutation APIs and tested standalone form components. P3-02 owner decisions
-select AND-combined filters, case-insensitive partial name/venue matching,
-exact category, inclusive ranges, stable chronological ordering, bounded
-pagination (maximum page 10,000 and limit 50), viewer-local calendar-day
-filtering, `en-IN`/24-hour display, and
-60 requests per 15 minutes per direct IP per public read route. The user
-requested a browser feedback checkpoint as soon as the first API-backed page
-is runnable. The public list/search API and responsive discovery page now run
-against the local API; the first browser preview rendered a sample event.
-The owner requested visual refinement and selected a warm-editorial direction;
-that iteration is live. In the follow-up review, the owner requested a clear
-control for the existing filters; the current name, venue, category, date, and
-price filters are now grouped behind an accessible collapsed-by-default
-Filters control with a directional arrow for its open/closed state. Frontend
-tests and a live local search interaction passed, and the owner approved the
-final browser refinement. Admin form/session wiring remains P5; booking
-remains P4. This does not make the application production-ready: the limiter
-is single-process in-memory, and complete browser journeys remain
-unimplemented.
+**P4-01 behavior is verified at the API, PostgreSQL, and component boundaries,
+but the work item remains Implemented—unverified** because its exact initial
+Red evidence and assessment-required test/implementation commit sequence are
+not inspectable. It is on local branch `feature/phase-4-bookings`, created from
+verified P3 commit `e735cf5`. Phase 2, P3-01, and P3-02 are verified on
+`feature/phase-3-events`. P3-01 delivers protected event mutation APIs and
+tested standalone form components. P3-02 owner decisions select AND-combined
+filters, case-insensitive partial name/venue matching, exact category,
+inclusive ranges, stable chronological ordering, bounded pagination
+(maximum page 10,000 and limit 50), viewer-local calendar-day filtering,
+`en-IN`/24-hour display, and 60 requests per 15 minutes per direct IP per
+public read route. The public list/search API and responsive discovery page
+were browser-reviewed; the owner approved the final warm-editorial page and
+accessible collapsed-by-default Filters control.
+
+P4-01 adds an attendee-only booking API with atomic PostgreSQL inventory
+decrement, booking-time price snapshot, a dedicated write limit, and reusable
+frontend booking components. API behavior and PostgreSQL concurrency,
+rollback, and price-snapshot behavior are verified. The booking form remains
+unmounted until P5 supplies session and route wiring. P4-02 is blocked before
+planning/implementation until its booking-history pagination and wrong-owner
+error-response contracts are chosen. The P4 branch is local and not yet
+pushed. This does not make the application production-ready: the limiter is
+single-process in-memory, and complete browser journeys remain unimplemented.
 
 See the [assessment and repository audit](project-audit.md) for a
 requirement-by-requirement point-in-time implementation status and prioritized
 gaps. The [end-to-end implementation plan](implementation-plan.md) records
 phase branch policy, P3-01 verification, the P3-02 execution plan and
-approved contracts, dependencies, and evidence.
+approved contracts, P4-01 planning and verification evidence, and P4-02's
+blocking decisions.
 
 ## Verified and established
 
@@ -70,10 +74,11 @@ approved contracts, dependencies, and evidence.
 - Auth registration/login persistence is verified against PostgreSQL with
   Argon2id hashes, normalized unique email, safe DTOs, and token issuance.
   The admin seed is implemented but has not been run.
-- Public event listing/search is verified in P3-02; booking behavior and
-  concurrency-safe reservations are assigned to P4. Routed SPA/session
-  integration remains assigned to P5. Shared production rate-limit storage
-  and deployment controls are not complete.
+- Public event listing/search is verified in P3-02; P4-01 booking planning is
+  complete and its API/form components are verified. Booking history and
+  cancellation remain blocked as P4-02; routed SPA/session integration remains
+  assigned to P5. Shared production rate-limit storage and deployment controls
+  are not complete.
 - P3-02 checkpoint checks passed: backend unit/module tests (51), mocked HTTP
   tests (40), frontend tests (33), and PostgreSQL integration tests (17).
   Backend/frontend typechecks and builds passed; frontend lint passed and
@@ -84,8 +89,17 @@ approved contracts, dependencies, and evidence.
 - P2-02 applies 5 registration and 10 login requests per 15 minutes per IP,
   validates environment overrides, returns `429`/`Retry-After`, and caps JSON
   bodies at 100 KiB. Public event reads and event mutations have separate
-  configurable per-route limits. The in-memory limiter is limited to one API
-  process; booking routes still need their own policy.
+  configurable per-route limits. P4-01 booking writes use a separate
+  configurable limit of 10 requests per 15 minutes per direct IP and verify
+  `429`/`Retry-After`; the in-memory limiter is limited to one API process.
+- P4-01 verification passed: backend unit tests (57), HTTP tests (49), guarded
+  PostgreSQL integration tests (20), and frontend tests (46). Backend and
+  frontend typechecks/builds passed; both linters passed, with two pre-existing
+  backend `unbound-method` warnings in `app.controller.spec.ts`.
+- No database schema migration was added for P4-01. Its form is not mounted in
+  the SPA and no full browser booking journey was run; P5 owns session/routing
+  integration. Shared rate-limit storage, production controls, and P4-02
+  history/cancellation remain incomplete.
 - `pnpm --filter @event-booking/backend test:postgres` passed on this branch:
   the initial migration applied and all 11 PostgreSQL tests passed (7
   persistence/readiness and 4 auth persistence cases). This does not verify
@@ -103,8 +117,9 @@ approved contracts, dependencies, and evidence.
 
 ## Next recommended work
 
-1. Begin P4 booking planning and implementation on the designated P4 phase
-   branch after confirming its base and dependencies.
+1. Resolve the P4-02 history pagination and wrong-owner error contracts recorded
+   in the implementation plan, then plan and implement P4-02 on the same
+   `feature/phase-4-bookings` branch.
 2. Resolve/verify the existing `@nestjs/jwt@11.0.2` peer range warning against
    installed NestJS 12 before production exposure.
 3. Confirm database URL roles: pooled runtime connection and direct migration

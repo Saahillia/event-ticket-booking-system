@@ -5,9 +5,9 @@
 project files visible in this checkout. The PDF is intentionally git-ignored;
 its durable requirements are summarized in
 [assessment traceability](../requirements/assessment-traceability.md).
-**Verification level:** Static inspection plus Phase 2, P3-01, and the P3-02
-browser checkpoint's unit, mocked HTTP/UI, rate-limit E2E, lint, typecheck,
-build, and PostgreSQL integration results recorded in the
+**Verification level:** Static inspection plus Phase 2, P3-01, P3-02, and
+P4-01 unit, mocked HTTP/UI, rate-limit E2E, lint, typecheck, build, and
+PostgreSQL integration results recorded in the
 [implementation plan](implementation-plan.md). No coverage report, dependency
 vulnerability scan, penetration test, or complete browser journey was run.
 `pnpm peers check` identified an existing
@@ -16,15 +16,14 @@ vulnerability scan, penetration test, or complete browser journey was run.
 ## Executive result
 
 The repository is a documented project foundation with P1 persistence, P2
-authentication, P3-01 administrator event mutations, and P3-02 public
-discovery/search implemented and verified at their recorded boundaries. The
-owner requested existing discovery filters be grouped behind a collapsible
-control, reviewed the final arrow behavior, and approved the page. Booking and
-complete routed browser journeys remain unimplemented. Auth and event rate
-limits use single-process storage.
-The application is not a completed or production-ready booking system; the
-current implementation status is recorded below so future contributors do not
-mistake planned work for delivered behavior.
+authentication, P3 event management/discovery, and P4-01 attendee booking
+implemented and verified at their recorded boundaries. The owner reviewed and
+approved the discovery page's collapsible filter control. P4-02 booking
+history/cancellation is blocked on API decisions; the P4 booking form remains
+unmounted until P5 session/routing integration. Auth, event, and booking rate
+limits use single-process storage. The application is not complete or
+production-ready; the matrix below separates delivered behavior from
+remaining work.
 
 ## PDF requirement status
 
@@ -39,17 +38,17 @@ checkout. Documentation of a target design alone is “documented/planned.”
 | Admin-only create/update/delete event | Partial | P3-01 API create/update/archive and add-seats operations are protected and verified with HTTP and PostgreSQL tests. Accessible standalone admin form components are tested but are not routed or connected to an API/session. |
 | Upcoming event listing and search by name, venue, category, dates, price | Implemented — P3-02 verified | Public list/search routes, bounded filters/pagination, database-backed queries, and the API-backed discovery page are covered by HTTP, PostgreSQL, and UI tests. The owner-reviewed page groups existing filters behind an accessible disclosure. |
 | Event ID/code/name/venue/category/date-time/price/inventory; unique event code | Implemented for P3-01 event mutation | API validates and normalizes event fields, uses decimal-string INR prices and UTC instants, and relies on PostgreSQL uniqueness and inventory constraints. P3-02 adds public listing/search over these records. |
-| Book tickets; admin adds seats | Partial | Admin seat addition is implemented and PostgreSQL-tested; attendee booking and booking-driven inventory reservation are not implemented. |
-| User booking list and owner cancellation before start, once only | Not implemented | A `Booking` persistence model exists, but no booking state-transition behavior or UI is implemented. |
-| Ticket input whole number >= 1, <= inventory; rejected operation leaves inventory unchanged | Not implemented | No domain or database behavior. |
-| Reject booking after event start | Not implemented | No time-aware use case or clock boundary. |
-| Store booking user/event/count/booking time/status and price-time total | Partial persistence foundation | Prisma schema and verified migration persist these fields and price snapshots; no booking use case writes or reads them yet. |
-| Concurrent bookings never oversell; cancellation returns inventory exactly once | Not implemented | Transaction design is documented; no booking transaction implementation or concurrency tests. |
-| React SPA using HTML5, CSS3, Tailwind, React | Partial | React/Vite/Tailwind now renders the API-backed public discovery/search page; tested auth/admin components remain unrouted, and booking workflow is not implemented. |
-| Registration/login, event dashboard/search, booking controls, My Bookings/cancel, admin forms | Partial | Public event discovery is API-backed and tested. Auth/admin forms remain standalone; registration/session routing, booking, and My Bookings journeys do not exist. |
+| Book tickets; admin adds seats | Partial | Admin seat addition is implemented and PostgreSQL-tested. P4-01 attendee booking uses an atomic PostgreSQL transaction and passes concurrent booking tests; its reusable form is tested but not mounted until P5. |
+| User booking list and owner cancellation before start, once only | Blocked / not implemented | P4-02 is blocked before planning by the unpaginated history contract and wrong-owner `403` versus `404` decision; the `Booking` model exists. |
+| Ticket input whole number >= 1, <= inventory; rejected operation leaves inventory unchanged | Implemented for booking | P4-01 DTO and conditional update enforce a positive bounded count and current inventory. PostgreSQL tests verify rejected requests preserve inventory. |
+| Reject booking after event start | Implemented for booking | P4-01 checks event start in the conditional transaction update; PostgreSQL integration test verifies a started event is rejected. |
+| Store booking user/event/count/booking time/status and price-time total | Implemented for P4-01 | P4-01 creates bookings from the verified JWT subject, stores exact Decimal price/total snapshots, and verifies historical price after event price changes. |
+| Concurrent bookings never oversell; cancellation returns inventory exactly once | Partial | P4-01 PostgreSQL concurrency test proves no booking oversells inventory. P4-02 one-time cancellation restoration remains unimplemented. |
+| React SPA using HTML5, CSS3, Tailwind, React | Partial | React/Vite/Tailwind renders the P3-02 discovery page. P4-01 booking API/form components are tested but unmounted; auth/admin forms and complete journeys remain unrouted. |
+| Registration/login, event dashboard/search, booking controls, My Bookings/cancel, admin forms | Partial | Discovery is API-backed and browser-reviewed. P4-01 controls/API are implemented but await P5 session/routing. P4-02 history/cancel is blocked; auth/admin forms remain standalone. |
 | Responsive, visually appealing, clear UX | Partial | The discovery page uses responsive layout and accessible labels/states, with focused UI tests, and the owner approved the final filter disclosure. Broader accessibility/responsive review across the complete product remains pending. |
-| TDD with Red-Green-Refactor, especially backend | Partial / unverified | P3-01 and P3-02 began with failing focused tests, then added API, PostgreSQL, rate-limit, and UI coverage. Commit history must be assessed from actual commits; do not claim unrecorded history. |
-| High meaningful test coverage | Not met yet | P3-02 unit/module, HTTP, frontend, and PostgreSQL checks pass at recorded counts. Booking, inventory-concurrency, full user-journey tests, and coverage measurement remain open. |
+| TDD with Red-Green-Refactor, especially backend | Partial / unverified | Earlier P3 cards record focused tests. For P4-01, the session summary reports initial `404` failures, but the exact command, test name, and output were not retained, and no separate test-only/implementation commits exist. P4-01 behavior tests pass, but its TDD chronology is not verified; do not invent evidence or history. |
+| High meaningful test coverage | Partial | P4-01 backend unit (57), HTTP (49), frontend (46), and PostgreSQL integration (20) checks pass. P4-02 and full routed user-journey tests remain open; no coverage measurement was run. |
 | Clean/maintainable code and documentation | Foundation present | Architecture, learning, security, status, and workflow docs are substantial. Product code is too small to assess maintainability beyond the starter boundary. |
 | Frequent descriptive commits | Unverified | The repository has a foundation commit and Phase 2 feature work; this short history does not establish a long-term commit cadence. Never fabricate history. |
 | README project/setup/screenshots/My AI Usage | Partial | Project and local setup notes plus mandatory heading exist. No final product screenshots; AI section is a truthful instruction, not a completed personal reflection. |
@@ -103,11 +102,11 @@ unimplemented.
    public upcoming list is sufficient for P5 admin workflows; do not add an
    admin history endpoint without an approved requirement.
 3. ADR-002 records in-memory bearer token storage, controlled admin bootstrap,
-   and P2/P3 route limits. Production shared limiter storage, trusted proxy
-   configuration, and logout/revocation remain open.
-4. Specify transaction/locking strategy and database constraints in a booking
-   LLD before implementation. Prove oversell and one-time restoration behavior
-   with real PostgreSQL integration tests.
+   P2/P3 limits, and the P4-01 booking-write policy. Production shared limiter
+   storage, trusted proxy configuration, and logout/revocation remain open.
+4. P4-01's conditional transaction, price snapshot, and no-oversell behavior
+   are implemented and PostgreSQL-tested. Resolve the P4-02 history
+   pagination/wrong-owner response decisions before planning cancellation.
 5. Define operational boundaries before deployment: readiness versus
    liveness, migration release step, least-privilege database roles, backup and
    restore, TLS, CORS/security headers, and secret management.
@@ -115,16 +114,14 @@ unimplemented.
 ### Prioritized recommendations
 
 **P0 — before dependent feature implementation:** keep the requirement/status
-matrix current; preserve the original P1 worktree; then write the
-event/booking persistence LLD and establish each slice's PostgreSQL test
-boundary.
+matrix current, preserve the original P1 worktree, and resolve the documented
+P4-02 API/security decisions before starting that card.
 
-**P1 — during feature delivery:** implement DTO allowlists and bounded
-validation; database uniqueness/foreign-key/check constraints; atomic
-conditional inventory mutations; safe response DTOs; ownership and role tests;
-frontend loading/error/empty states and keyboard accessibility; paginated
-search; API contract documentation; CI checks for build/lint/typecheck/tests,
-secret scanning, and dependency review.
+**P1 — during feature delivery:** finish P4-02 history/cancellation with
+bounded list queries, ownership checks, atomic restoration, and PostgreSQL
+tests; then integrate attendee session/routing in P5. Continue API contract
+documentation, CI checks for build/lint/typecheck/tests, secret scanning, and
+dependency review.
 
 **P2 — before submission/launch:** complete end-to-end journeys and
 PostgreSQL-backed concurrency coverage; audit keyboard/screen-reader and

@@ -1056,13 +1056,15 @@ the original plan after the implementation and represent it as pre-planning.
 
 ### P4-01 — Atomic ticket booking and price snapshot
 
-- **Status:** Not started
+- **Status:** Implemented—unverified (behavior tests pass; assessment-required
+  TDD chronology is not inspectable)
 - **Outcome:** authenticated attendee reserves available tickets exactly once
-  without overselling.
-- **UI:** book action opens/contains a ticket-count control, shows current
-  price/total before submit, disables booking for sold-out/already-started
-  events with a clear explanation, then shows the confirmed result or a
-  recoverable conflict; UI availability is convenience only.
+  without overselling. The reusable booking form is tested but remains
+  unmounted until P5 provides the in-memory session and route wiring.
+- **UI:** ticket-count form shows current price/total, disables booking for
+  sold-out/already-started events with a clear explanation, and shows a
+  confirmed result or recoverable conflict; UI availability is convenience
+  only. P5 mounts it from the authenticated attendee journey.
 - **API:** `POST /api/events/:id/book` with `{ tickets }`; attendee identity
   comes from verified auth, never body; returns a safe booking receipt.
 - **Data:** booking stores user/event/count, booking instant, status, unit-price
@@ -1073,12 +1075,139 @@ the original plan after the implementation and represent it as pre-planning.
   transaction; ownership from token; clear errors with no partial state.
 - **Verification/done:** PostgreSQL-backed boundary and concurrent request
   test prove no oversell, failed operations preserve inventory, and total uses
-  booking-time price. Unit mocks alone cannot satisfy this card.
+  booking-time price. Frontend component/API tests cover form behavior. Unit
+  mocks alone cannot satisfy the database acceptance criteria.
 - **Depends on:** P1-01, P2-01, P0-03 LLD.
+
+#### Execution plan (recorded before implementation)
+
+- **Selected work item:** P4-01 only. P4-02 follows serially after P4-01 has
+  passed its PostgreSQL-backed acceptance checks, on the same
+  `feature/phase-4-bookings` branch.
+- **Branch/dependencies:** the clean P4 branch is based on verified P3 commit
+  `e735cf5`. P1-01 persistence, P2-01 authentication, and P0-03 domain LLD
+  are implemented; the existing `Booking` model and database constraints
+  avoid a schema migration for this slice.
+- **Scope/exclusions:** implement attendee booking at
+  `POST /api/events/:id/book`, exact booking-price snapshot, atomic inventory
+  decrement, request throttling, and reusable booking form/API pieces.
+  Payments, assigned seats, waitlists, idempotency keys, session/token
+  persistence, and routing/auth lifecycle remain out of scope. The booking UI
+  will receive an explicit bearer token from its caller; P5 mounts it after
+  the in-memory session flow exists. Do not invent browser token storage or a
+  fake login flow.
+- **Acceptance criteria:**
+  1. Reject unauthenticated callers and non-attendee roles; take user identity
+     only from the verified JWT subject. The body allowlist contains only a
+     positive integer `tickets`, bounded by PostgreSQL's integer range.
+  2. In one Prisma transaction, conditionally decrement only an active,
+     future event with sufficient inventory, capture its current price from
+     that same database update, and create the booking. Compute the total with
+     `Prisma.Decimal`; reject totals that cannot fit `DECIMAL(10,2)`.
+  3. Return only a safe receipt. Missing/archived events are indistinguishable
+     (`404`); invalid count, started event, or unrepresentable total are
+     `400`; insufficient stock is `409`. Every failure leaves inventory and
+     bookings unchanged.
+  4. Apply an independent configurable write limit of 10 requests per 15
+     minutes per direct peer IP, with `429`/`Retry-After`. This is a local
+     single-process baseline, not a production multi-instance guarantee.
+  5. Add an accessible ticket-count form with exact price preview and
+     submitting, success, validation, and recoverable error states. The typed
+     API function accepts a bearer token explicitly and never reads browser
+     storage. Keep the component unmounted until P5 provides session wiring.
+- **Affected layers/files:** add a bookings Nest module/service/controller and
+  bounded DTO; reuse `PrismaService`, `JwtAuthGuard`, `RolesGuard`, and the
+  existing `Booking` schema. Add booking rate-limit configuration and tests.
+  Add a typed frontend booking API and callback/session-aware form component
+  with focused tests. Update the domain/API LLD, ADR-002, security readiness
+  audit, current status, and a P4 learning note.
+- **Data flow:** validated path/body and bearer token pass through guards;
+  verified `sub` and ticket count go to the booking service; a conditional
+  Prisma update returns the event price while reserving inventory; the booking
+  row is inserted in the same transaction; an allowlisted receipt returns to
+  the caller. The frontend preview is convenience only; PostgreSQL-backed
+  checks remain authoritative.
+- **Security/privacy:** no client-supplied owner or price, no raw SQL, and no
+  response containing persistence internals or another user's data. Keep
+  invalid and wrong-role requests from changing state. Keep proxy trust
+  disabled; document that the in-memory IP limiter must be replaced with
+  shared storage and a trusted proxy boundary before multi-instance exposure.
+- **Test-first verification:** add failing HTTP/service cases for auth, role,
+  DTO bounds, event state, insufficient stock, exact decimal totals, and safe
+  receipts. Add PostgreSQL integration cases for booking-time price snapshot,
+  rollback, and concurrent requests whose combined successful quantity never
+  exceeds inventory. Test the form/API success, validation, loading, and
+  conflict states. Run focused unit/HTTP tests, the guarded PostgreSQL suite,
+  frontend tests, lint, type-check, builds, and `git diff --check`.
+- **Additional P4-01 UI acceptance gap (2026-12-11):** Events beyond the
+  browser's maximum reliable `setTimeout` delay must remain bookable until
+  their actual start time. `BookTicketsForm` now schedules bounded timer
+  rechecks, and the component tests cover a far-future event and a timer
+  interval beyond the browser limit. `pnpm --dir frontend test` passed
+  (45 tests across 12 files). The focused
+  timer test was added after the timer implementation was present, so this is
+  regression verification only; a genuine Red result for this specific fix
+  was not recorded. Backend start/inventory checks remain authoritative.
+- **TDD evidence checkpoint (2026-12-11):** The session summary records that
+  the initial booking HTTP test and, after the test database was healthy,
+  PostgreSQL booking cases received `404` before the booking route existed.
+  However, the exact original command, test name, and failure output were not
+  retained in the implementation card or retrievable session history. The
+  initial database connection failure is setup failure and is not Red. The
+  evidence is therefore not sufficient to claim an inspectable
+  Red-Green-Refactor sequence or matching commit chronology for existing
+  P4-01 work. Preserve the implementation and report this gap; do not
+  manufacture a failure or rewrite history. Apply the full test-first process
+  and record exact commands, test names, expected behavioral failure, Green,
+  and refactor evidence before any further behavior edits.
+- **Alternatives/trade-offs:** a read-then-write inventory check can oversell,
+  so use a conditional database update inside a transaction. Prefer Prisma's
+  typed `updateManyAndReturn` over custom SQL because it atomically returns the
+  price needed for the snapshot; use parameterized SQL only if the installed
+  client cannot express the accepted operation. Explicit token injection
+  keeps the UI testable without pulling P5 session state into P4. IP throttling
+  is simple and consistent with existing routes, but NAT users may share a
+  quota and in-memory counters do not protect multiple API instances.
+- **Migration/rollback:** no migration is planned because the `Booking` model,
+  foreign keys, and checks already exist. Revert the additive route/module and
+  UI files if needed; there is no data rewrite or destructive database action.
+- **Decision record:** booking write throttling and its rationale are recorded
+  in [ADR-002, Decision 15](../decisions/ADR-002-product-and-domain-decisions.md#decision-15-booking-write-rate-limit).
+
+#### Implementation and verification evidence
+
+- **Backend:** added an attendee-only `POST /api/events/:id/book` route,
+  validated DTO, independent booking rate limit, and Prisma transaction using
+  `updateManyAndReturn`. The transaction conditionally decrements inventory,
+  snapshots the returned event price, and inserts the booking with
+  `Prisma.Decimal` arithmetic. Missing/archived events return the same `404`;
+  started events and totals outside `DECIMAL(10,2)` return `400`; insufficient
+  stock returns `409`.
+- **Frontend:** added a typed booking API function with explicit bearer-token
+  input, runtime receipt validation, exact BigInt-based INR total preview, and
+  an accessible reusable ticket-count form. It is not mounted in `App.tsx`;
+  P5 owns session and route integration. No frontend token storage was added.
+- **Persistence:** no schema migration was required; the existing `Booking`
+  model and PostgreSQL constraints are reused.
+- **Security closeout:** JWT and attendee role enforcement are HTTP-tested;
+  DTO bounds, unknown-field rejection, UUID validation, and safe receipt shape
+  are tested. The Prisma update and insert are atomic, and PostgreSQL tests
+  prove no oversell, preserved inventory after rejected/overflow operations,
+  and booking-time price snapshots. The write limit defaults to 10 per 15
+  minutes per direct peer IP and its `429`/`Retry-After` behavior is tested.
+  The in-memory limiter remains single-process only; shared storage and
+  trusted-proxy deployment configuration remain open. No production exposure
+  or full browser booking journey was tested.
+- **Verification:** `pnpm --dir backend test` passed (57); `pnpm --dir backend
+  test:e2e` passed (49); `pnpm --dir backend test:postgres` passed (20);
+  `pnpm --dir frontend test` passed (46). Backend lint, typecheck, and build
+  passed; backend lint retains two pre-existing `unbound-method` warnings in
+  `backend/src/app.controller.spec.ts`. Frontend lint, typecheck, and build
+  passed. `git diff --check` passed.
 
 ### P4-02 — My Bookings and one-time cancellation
 
-- **Status:** Not started
+- **Status:** Blocked
 - **Outcome:** attendee sees only their own history and can cancel eligible
   reservations once before event start.
 - **UI:** My Bookings page shows event, ticket count, price total, booking time,
@@ -1094,6 +1223,21 @@ the original plan after the implementation and represent it as pre-planning.
   concurrent cancellation and started event; browser tests for all visible
   states.
 - **Depends on:** P4-01, P2-01.
+
+#### Blocking API decisions before planning or implementation
+
+1. The LLD currently specifies an unpaginated array for
+   `GET /api/bookings/me`, while the security baseline requires bounded list
+   work. Choose a bounded page/limit contract matching event discovery
+   (`page=1`, `limit=20`, maximum `50`, `{ data, meta }`) or provide another
+   bounded response contract.
+2. The cancellation LLD returns `403` for a booking owned by another user,
+   which confirms that the booking exists. P4-02 also requires safe errors
+   without exposing another user's data. Choose between a generic `403`
+   response (preserving the LLD status) and `404` (hiding existence).
+
+No P4-02 execution plan or implementation is started until these API/security
+choices are resolved. P4-01 is complete and remains on the same phase branch.
 
 ### P5-01 — Frontend routing, API client, and session integration
 

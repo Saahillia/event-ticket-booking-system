@@ -57,12 +57,23 @@ Milestones may be refined as requirements are implemented. Each change that mate
 1. Acceptance criteria and API/UI behavior are explicit.
 2. Explain the problem and why the chosen design solves it; compare realistic alternatives and trade-offs.
 3. Introduce the relevant concepts from first principles, trace how the request moves through the code, and include interview questions/practice for the slice.
-4. Focused failing tests are added before production behavior (Red).
-5. Small implementation makes the tests pass (Green).
-6. Code is refactored without behavior change; tests, lint, and type-check pass.
+4. Add a focused behavior test before production changes and run it. Record a
+   genuine expected assertion/response failure (Red); environment or setup
+   failures do not count.
+5. Implement the smallest complete change and rerun that same test to record
+   Green.
+6. Refactor after Green, then rerun focused tests and relevant lint, typecheck,
+   build, and integration checks. Preserve the Red-Green-Refactor evidence in
+   the work-item card and, when commits are authorized, in separate descriptive
+   commits on the same phase branch. Push only after verification is green.
 7. API contract, HLD/LLD, setup docs, and examples are updated where affected.
 8. Errors, authorization, boundary conditions, and persistence side effects are reviewed.
 9. The change is described in a small conventional commit; AI-assisted commits include the required co-author trailer.
+
+Do not infer TDD from the existence of tests, a later passing suite, or a plan
+written after implementation. If work was already present before a Red result
+was recorded, preserve it and mark that part of the TDD evidence as unverified;
+do not manufacture a failure or rewrite commit history.
 
 ## Guided learning format
 

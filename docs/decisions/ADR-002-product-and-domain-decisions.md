@@ -53,9 +53,9 @@ The assessment specification requires a full-stack Event Ticket Booking System. 
   - Attempts to book an archived event are rejected with `400 Bad Request` or `404 Not Found`.
 
 ### Decision 9: Inventory Model and Atomic Concurrency Control
-- **Decision:** Events maintain an `availableTickets: Int` column with a database check constraint (`availableTickets >= 0`). Booking transactions decrement `availableTickets` using an atomic conditional update (`UPDATE events SET available_tickets = available_tickets - :count WHERE id = :id AND available_tickets >= :count AND starts_at > NOW() AND is_archived = FALSE`).
+- **Decision:** Events maintain an `availableTickets: Int` column with a database check constraint (`availableTickets >= 0`). A booking transaction decrements inventory with a conditional update that requires the event to be active, not started, and to have enough tickets. The implementation uses Prisma's typed `event.updateManyAndReturn` operation to return the same row's current price, then creates the booking in that transaction.
 - **Admin Seat Addition:** `POST /api/events/:id/add-seats` accepts `{ "seats": N }` ($N \ge 1$) and atomically increments `availableTickets`.
-- **Rationale:** Guarantees zero overselling under high concurrency without relying on vulnerable application-level read-then-write checks.
+- **Rationale:** PostgreSQL evaluates the inventory predicate and decrement as one write, serializing competing updates to the event row. This avoids a vulnerable application-level read-then-write check while keeping the price snapshot tied to the inventory reservation. The transaction rolls the decrement back if the booking insert or decimal-total validation fails.
 
 ### Decision 10: Booking Lifecycle and One-Time Cancellation
 - **Decision:**
@@ -107,6 +107,12 @@ The assessment specification requires a full-stack Event Ticket Booking System. 
 - **Rationale:** Combining filters with AND and stable chronological ordering makes discovery predictable; bounded pagination and runtime validation cap query work. Viewer-local dates match the event times a visitor sees, while `en-IN` provides a consistent Indian date/number presentation without forcing the visitor's timezone to IST.
 - **Trade-offs:** Two viewers in different timezones can select the same calendar date and query different UTC intervals. This preserves the existing viewer-local time decision; a venue-timezone feature would require a separate product decision. The public limiter is process-local and is not sufficient for multiple production instances; shared storage and trusted proxy configuration remain release requirements.
 - **Security:** Read endpoints are public by ADR-002, but return only allowlisted event fields, bound every query value, use typed Prisma filters, and apply per-route IP throttling. Public access does not expose user or booking data. Never accept caller-supplied SQL ordering or trust forwarded IP headers without an explicitly configured proxy boundary.
+
+### Decision 15: Booking Write Rate Limit (P4-01)
+- **Decision:** Booking write routes use a separate configurable limit of 10 requests per 15 minutes per direct client IP, configured with `BOOKING_RATE_LIMIT` and `BOOKING_RATE_TTL_MS`. The limit applies independently per route and returns `429 Too Many Requests` with `Retry-After`. The limiter is process-local, matching the current single-process development setup.
+- **Rationale:** Booking requests reserve scarce inventory and are state-changing, so they use a stricter baseline than the event-admin mutation limit of 30 and public-read limit of 60 requests per 15 minutes. A dedicated setting prevents unrelated API traffic from silently changing the booking quota.
+- **Trade-offs:** IP-based quotas can group legitimate users behind a NAT, and the in-memory store does not coordinate across API replicas. The value is configurable and must be tuned with traffic evidence; it is not a production capacity claim.
+- **Security:** Apply authentication and the attendee role check before throttling, retain disabled proxy trust unless a known proxy boundary is configured, and treat throttling as an additional control—not a substitute for the database transaction that enforces inventory.
 
 ## 3. Consequences
 
