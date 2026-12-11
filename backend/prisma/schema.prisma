@@ -1,0 +1,78 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  ATTENDEE
+  ADMIN
+}
+
+enum Category {
+  CONCERT
+  CONFERENCE
+  SPORTS
+  THEATRE
+  OTHER
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique @db.VarChar(255)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  role         Role      @default(ATTENDEE)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  bookings     Booking[]
+
+  @@map("users")
+}
+
+model Event {
+  id               String    @id @default(uuid()) @db.Uuid
+  eventCode        String    @unique @map("event_code") @db.VarChar(20)
+  name             String    @db.VarChar(200)
+  venue            String    @db.VarChar(200)
+  category         Category
+  startsAt         DateTime  @map("starts_at") @db.Timestamptz
+  ticketPrice      Decimal   @map("ticket_price") @db.Decimal(10, 2)
+  availableTickets Int       @map("available_tickets") @db.Integer
+  isArchived       Boolean   @default(false) @map("is_archived")
+  archivedAt       DateTime? @map("archived_at") @db.Timestamptz
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  bookings         Booking[]
+
+  @@index([startsAt, isArchived])
+  @@index([category])
+  @@map("events")
+}
+
+model Booking {
+  id                 String        @id @default(uuid()) @db.Uuid
+  userId             String        @map("user_id") @db.Uuid
+  eventId            String        @map("event_id") @db.Uuid
+  ticketCount        Int           @map("ticket_count") @db.Integer
+  unitPriceAtBooking Decimal       @map("unit_price_at_booking") @db.Decimal(10, 2)
+  totalPrice         Decimal       @map("total_price") @db.Decimal(10, 2)
+  status             BookingStatus @default(CONFIRMED)
+  bookedAt           DateTime      @default(now()) @map("booked_at") @db.Timestamptz
+  cancelledAt        DateTime?     @map("cancelled_at") @db.Timestamptz
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@index([userId, status])
+  @@index([eventId])
+  @@map("bookings")
+}

@@ -1,0 +1,148 @@
+# Event Booking Platform
+
+A full-stack event ticket booking application developed from the Incubyte Event Ticket Booking System assessment. The goal is to deliver a maintainable, testable product—not just the minimum endpoint checklist—with a clear domain model, secure APIs, responsive user experience, and documentation that evolves alongside implementation.
+
+## Project status
+
+**Persistence foundation in progress.** The assessment, stack rationale, product scope, HLD, and separate React/NestJS applications are documented. A Prisma schema/configuration, NestJS database provider, and separate liveness/readiness routes exist. Prisma client generation, migrations, and PostgreSQL-backed integration checks must be verified before this foundation is complete. See [current project status](docs/development/current-status.md) and the [implementation plan](docs/development/implementation-plan.md). Learning notes will accompany implementation; learning is not a gate to progress.
+
+## Product overview
+
+Attendees can discover and search upcoming events, reserve tickets, review their bookings, and cancel eligible bookings. Administrators can manage event listings and inventory. Booking and cancellation operations must keep event inventory correct under concurrent requests, and booking records must retain the price charged at booking time.
+
+## Requirements-first implementation
+
+The assessment's required API, business rules, frontend capabilities, quality expectations, and submission deliverables are captured in [assessment requirements and traceability](docs/requirements/assessment-traceability.md). The [product scope](docs/requirements/product-scope.md) records the user outcomes, acceptance criteria, exclusions, and open product decisions. These documents are the baseline before implementation; planned requirements must not be described as completed features.
+
+The [project audit](docs/development/project-audit.md) maps these requirements
+to the inspected repository and records implementation status, evidence,
+architecture/design observations, and prioritized improvements. It is a
+point-in-time review; update it as features change.
+
+Before starting each feature, we will confirm its acceptance criteria, API contract and access rules, domain/data invariants, failure cases, security controls, and test coverage. We will then document the design and its "why" alongside the code. If an assessment requirement and product interpretation conflict, the conflict must be resolved and recorded before implementation so later phases stay aligned.
+
+## Application structure: SPA does not mean one giant page
+
+The assessment requires a **React single-page application (SPA)**. SPA describes how the browser application is delivered and navigated; it does **not** mean putting the whole product into one page or one oversized component. The frontend will be organized into route-level pages and feature-focused components, with shared UI and a typed API boundary. The exact routing library and module structure will be selected and documented in the frontend LLD before those features are implemented.
+
+The backend is also not a single large controller: the NestJS API will be organized into cohesive modules and layers for HTTP handling, use-case orchestration, domain rules, and persistence. The frontend and backend remain separate applications that communicate through the REST API.
+
+## Technology
+
+- **Workspace/runtime:** pnpm workspaces and Node.js 24 LTS keep the separately organized backend and frontend together while allowing independent commands and deployments.
+- **API:** TypeScript and NestJS provide explicit modules, dependency injection, validation, and authorization seams for a layered REST API. NestJS uses its Express adapter here; we chose NestJS's structure rather than building conventions around Express directly.
+- **Web:** React, TypeScript, Vite, and Tailwind meet the assessment requirements and support a fast, responsive, modular SPA.
+- **Persistence:** PostgreSQL and Prisma are selected for relational integrity, transactional inventory updates, and versioned schema migrations.
+- **Quality:** Vitest powers backend and web tests, React Testing Library verifies UI behavior, Oxlint checks code, and Playwright end-to-end coverage is planned for user journeys.
+- **Authentication:** planned short-lived signed access tokens and Argon2id password hashes; these are not implemented yet.
+- **Local services:** Docker Compose will provide PostgreSQL for repeatable development and integration testing.
+
+The "why" and alternatives for the initial choices are in [ADR-001](docs/decisions/ADR-001-technology-stack.md). Each later design choice will be explained in its relevant architecture/learning documentation. AI and developer contributors must also follow [AGENTS.md](AGENTS.md), the [Copilot instructions](.github/copilot-instructions.md), and the [security baseline](docs/security/security-baseline.md).
+
+## Repository layout
+
+```text
+backend/               NestJS REST API
+frontend/              React single-page application
+docs/
+  architecture/        HLD, domain model, and evolving LLD
+  decisions/           Architecture decision records
+  development/         Delivery plan and engineering workflow
+  learning/             Beginner-first concepts, worked examples, and interview prep
+  requirements/        Product scope and acceptance criteria
+  security/             Security baseline and feature-level verification expectations
+.github/
+  copilot-instructions.md  Repository-specific Copilot working rules
+AGENTS.md               Repository-wide AI/developer instructions
+prompts/               Add the unedited AI chat exports required for submission
+```
+
+## Getting started
+
+### Prerequisites
+
+- Node.js 24 or newer
+- pnpm 11.24.0
+- Docker with Docker Compose
+
+### Install and run
+
+```bash
+pnpm install
+cp -n .env.example .env
+cp -n backend/.env.example backend/.env
+docker compose up -d postgres
+pnpm dev
+```
+
+The web development server is available at `http://localhost:5173`; the API listens on `http://localhost:3000` and exposes process liveness at `http://localhost:3000/api/health` and database readiness at `http://localhost:3000/api/health/ready`. PostgreSQL runs locally on port `5432`. Product APIs do not yet use PostgreSQL; migration and PostgreSQL integration verification remain part of the persistence milestone.
+
+The root `.env` is for Docker Compose; `backend/.env` is for backend runtime configuration. Both are ignored by Git. The frontend currently needs no environment file because it has no API client configuration yet. See [environment configuration notes](docs/development/environment-configuration.md) before adding values.
+
+### Start applications individually
+
+Run each command from the repository root in its own terminal:
+
+```bash
+# Terminal 1: NestJS backend
+pnpm --filter @event-booking/backend dev
+
+# Terminal 2: React frontend
+pnpm --filter @event-booking/frontend dev
+```
+
+Or use `pnpm dev` to start both. The backend health endpoint is `http://localhost:3000/api/health`; the frontend is `http://localhost:5173`.
+
+To stop the local PostgreSQL container later, run `docker compose down` from the repository root. This stops the container but preserves its named data volume.
+
+### Quality checks
+
+```bash
+pnpm test
+pnpm test:e2e
+pnpm lint
+pnpm typecheck
+pnpm build
+```
+
+These are foundation checks, not the final assessment test report. The API HTTP-level test and basic frontend rendering test are in place; business behavior and PostgreSQL integration coverage will be added test-first.
+
+## Engineering approach
+
+- Implement behavior using focused tests first, then make them pass, then refactor.
+- Keep domain rules in the API/domain layer rather than relying on UI validation.
+- Enforce authorization on the server for every admin-only or user-owned operation.
+- Use database transactions and concurrency-safe inventory updates for booking/cancellation.
+- Record design decisions and update the relevant HLD/LLD and runbooks as implementation changes.
+- For each meaningful implementation, document what it does, why it is needed, why this approach was selected over alternatives, key concepts, trade-offs, verification, and interview talking points.
+- Keep commits small and descriptive. AI-assisted commits must include the assessment-required co-author trailer.
+
+## Documentation map
+
+- [Product scope and initial acceptance criteria](docs/requirements/product-scope.md)
+- [Assessment requirements and submission traceability](docs/requirements/assessment-traceability.md)
+- [High-level architecture and domain model](docs/architecture/architecture-overview.md)
+- [Technology stack decision](docs/decisions/ADR-001-technology-stack.md)
+- [Current project status](docs/development/current-status.md)
+- [Repository and assessment audit](docs/development/project-audit.md)
+- [Foundation implementation: what and why](docs/development/foundation.md)
+- [Milestones and working agreements](docs/development/roadmap.md)
+- [End-to-end implementation plan](docs/development/implementation-plan.md)
+- [Environment configuration](docs/development/environment-configuration.md)
+- [Security baseline](docs/security/security-baseline.md)
+- [Security readiness audit](docs/security/security-readiness-audit.md)
+- [Repository-wide AI/developer rules](AGENTS.md)
+- [Copilot repository instructions](.github/copilot-instructions.md)
+- [Beginner-first learning path](docs/learning/00-learning-path.md)
+- [Separate application boundaries lesson](docs/learning/01-application-boundaries.md)
+- [OOP and SOLID from first principles](docs/learning/02-oop-and-solid.md)
+
+Each feature walkthrough will explain the problem, why the implementation approach was chosen over alternatives, relevant concepts and trade-offs, verification, and interview talking points. See the roadmap's guided learning format.
+
+## AI usage and assessment evidence
+
+The assessment requires a **“My AI Usage”** section describing tools used, how they were used, and a reflection, as well as complete unedited AI conversation exports in `prompts/`. These are submission deliverables, not something to fabricate: maintain accurate records for every tool/session used, export or save the original conversations in the required format, and complete the reflection based on actual use before submission. Each AI-assisted commit must carry the required co-author trailer; see the assessment PDF for the exact submission requirements.
+
+## Delivery artifacts
+
+Screenshots, a test report, final local setup instructions, and the public repository link or Git bundle will be added when those deliverables exist and have been verified.

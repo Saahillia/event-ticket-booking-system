@@ -1,0 +1,16 @@
+{
+  "name": "event-booking-platform",
+  "private": true,
+  "packageManager": "pnpm@11.24.0",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @event-booking/backend --filter @event-booking/frontend dev",
+    "build": "pnpm --recursive build",
+    "lint": "pnpm --recursive lint",
+    "test": "pnpm --recursive test",
+    "test:e2e": "pnpm --filter @event-booking/backend test:e2e",
+    "typecheck": "pnpm --recursive typecheck"
+  }
+}

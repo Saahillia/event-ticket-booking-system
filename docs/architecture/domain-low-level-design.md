@@ -1,0 +1,515 @@
+# Domain Low-Level Design (LLD) & API Specification
+
+- **Status:** Approved for Implementation
+- **Date:** 2026-12-11
+- **Related Documents:** [ADR-001](../decisions/ADR-001-technology-stack.md), [ADR-002](../decisions/ADR-002-product-and-domain-decisions.md), [Architecture Overview](architecture-overview.md), [Implementation Plan](../development/implementation-plan.md)
+
+---
+
+## 1. Domain Entities & Invariants
+
+### 1.1 User Entity
+- **Attributes:**
+  - `id`: UUID (Primary Key, generated v4/v7)
+  - `email`: String (Unique, case-insensitive normalized, trimmed, max 255 chars)
+  - `passwordHash`: String (Argon2id hash, never serialized in responses)
+  - `role`: Enum (`ATTENDEE` | `ADMIN`, default `ATTENDEE`)
+  - `createdAt`: DateTime (UTC)
+  - `updatedAt`: DateTime (UTC)
+- **Invariants:**
+  - Email must be a valid, standard email format.
+  - Role cannot be changed via public registration API.
+
+### 1.2 Event Entity
+- **Attributes:**
+  - `id`: UUID (Primary Key)
+  - `eventCode`: String (Unique, uppercase trimmed, 3–20 chars, regex: `^[A-Z0-9-]+$`)
+  - `name`: String (1–200 chars, trimmed)
+  - `venue`: String (1–200 chars, trimmed)
+  - `category`: Enum (`CONCERT` | `CONFERENCE` | `SPORTS` | `THEATRE` | `OTHER`)
+  - `startsAt`: DateTime (UTC instant, must be in the future at creation)
+  - `ticketPrice`: Decimal(10, 2) (non-negative, $\ge 0.00$)
+  - `availableTickets`: Integer (Check constraint: $\ge 0$)
+  - `isArchived`: Boolean (Default `false`; soft delete)
+  - `archivedAt`: DateTime (Nullable UTC)
+  - `createdAt`: DateTime (UTC)
+  - `updatedAt`: DateTime (UTC)
+- **Invariants:**
+  - `eventCode` is globally unique across all active and archived events.
+  - `availableTickets` must never drop below 0.
+  - An event whose `startsAt <= now()` cannot receive new bookings.
+  - Archived events cannot receive new bookings.
+
+### 1.3 Booking Entity
+- **Attributes:**
+  - `id`: UUID (Primary Key)
+  - `userId`: UUID (Foreign Key $\to$ `User.id`)
+  - `eventId`: UUID (Foreign Key $\to$ `Event.id`)
+  - `ticketCount`: Integer (Check constraint: $\ge 1$)
+  - `unitPriceAtBooking`: Decimal(10, 2) (Snapshot of `Event.ticketPrice` at booking instant)
+  - `totalPrice`: Decimal(10, 2) (`ticketCount * unitPriceAtBooking`)
+  - `status`: Enum (`CONFIRMED` | `CANCELLED`, default `CONFIRMED`)
+  - `bookedAt`: DateTime (UTC instant)
+  - `cancelledAt`: DateTime (Nullable UTC instant)
+  - `createdAt`: DateTime (UTC)
+  - `updatedAt`: DateTime (UTC)
+- **Invariants:**
+  - `ticketCount` must be an integer $\ge 1$.
+  - `unitPriceAtBooking` is an immutable snapshot; changing `Event.ticketPrice` later does not alter historical booking totals.
+  - A booking can only transition from `CONFIRMED` $\to$ `CANCELLED` (one-way, idempotent/guarded).
+  - Cancellation is only permitted if `Event.startsAt > now()` and `Booking.userId == request.user.id`.
+
+---
+
+## 2. Database Schema (PostgreSQL & Prisma)
+
+```mermaid
+erDiagram
+  users {
+    uuid id PK
+    varchar email UK
+    varchar password_hash
+    varchar role
+    timestamptz created_at
+    timestamptz updated_at
+  }
+
+  events {
+    uuid id PK
+    varchar event_code UK
+    varchar name
+    varchar venue
+    varchar category
+    timestamptz starts_at
+    numeric ticket_price
+    integer available_tickets
+    boolean is_archived
+    timestamptz archived_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+
+  bookings {
+    uuid id PK
+    uuid user_id FK
+    uuid event_id FK
+    integer ticket_count
+    numeric unit_price_at_booking
+    numeric total_price
+    varchar status
+    timestamptz booked_at
+    timestamptz cancelled_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+
+  users ||--o{ bookings : "places"
+  events ||--o{ bookings : "has"
+```
+
+### 2.1 Prisma Schema Specification
+
+```prisma
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  ATTENDEE
+  ADMIN
+}
+
+enum Category {
+  CONCERT
+  CONFERENCE
+  SPORTS
+  THEATRE
+  OTHER
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique @db.VarChar(255)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  role         Role      @default(ATTENDEE)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  bookings     Booking[]
+
+  @@map("users")
+}
+
+model Event {
+  id               String    @id @default(uuid()) @db.Uuid
+  eventCode        String    @unique @map("event_code") @db.VarChar(20)
+  name             String    @db.VarChar(200)
+  venue            String    @db.VarChar(200)
+  category         Category
+  startsAt         DateTime  @map("starts_at") @db.Timestamptz
+  ticketPrice      Decimal   @map("ticket_price") @db.Decimal(10, 2)
+  availableTickets Int       @map("available_tickets") @db.Integer
+  isArchived       Boolean   @default(false) @map("is_archived")
+  archivedAt       DateTime? @map("archived_at") @db.Timestamptz
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  bookings         Booking[]
+
+  @@index([startsAt, isArchived])
+  @@index([category])
+  @@map("events")
+}
+
+model Booking {
+  id                  String        @id @default(uuid()) @db.Uuid
+  userId              String        @map("user_id") @db.Uuid
+  eventId             String        @map("event_id") @db.Uuid
+  ticketCount         Int           @map("ticket_count") @db.Integer
+  unitPriceAtBooking  Decimal       @map("unit_price_at_booking") @db.Decimal(10, 2)
+  totalPrice          Decimal       @map("total_price") @db.Decimal(10, 2)
+  status              BookingStatus @default(CONFIRMED)
+  bookedAt            DateTime      @default(now()) @map("booked_at") @db.Timestamptz
+  cancelledAt         DateTime?     @map("cancelled_at") @db.Timestamptz
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@index([userId, status])
+  @@index([eventId])
+  @@map("bookings")
+}
+```
+
+### 2.2 PostgreSQL Database Constraints (Enforced in Migration)
+- `CHECK (available_tickets >= 0)` on `events` table.
+- `CHECK (ticket_count >= 1)` on `bookings` table.
+- `CHECK (ticket_price >= 0.00)` on `events` table.
+- `CHECK (unit_price_at_booking >= 0.00)` and `CHECK (total_price >= 0.00)` on `bookings` table.
+
+---
+
+## 3. Concurrency & Transaction Architecture
+
+### 3.1 Ticket Booking Flow (Zero Overselling Guarantee)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Attendee
+  participant Controller as EventsController
+  participant Service as BookingService
+  participant DB as PostgreSQL
+
+  Attendee->>Controller: POST /api/events/:id/book { tickets: 2 } (Bearer JWT)
+  Controller->>Controller: Validate DTO (tickets >= 1) & Auth Guard (extract userId)
+  Controller->>Service: bookTickets(eventId, userId, tickets)
+  Service->>DB: BEGIN TRANSACTION (Read Committed)
+  Note over Service,DB: Atomic Conditional Inventory Reservation
+  Service->>DB: UPDATE events SET available_tickets = available_tickets - 2<br/>WHERE id = :id AND available_tickets >= 2<br/>AND starts_at > NOW() AND is_archived = false<br/>RETURNING id, ticket_price, starts_at
+  alt Event does not exist or was archived
+    DB-->>Service: 0 rows updated
+    Service->>DB: ROLLBACK
+    Service-->>Controller: NotFoundException ("Event not found")
+    Controller-->>Attendee: 404 Not Found
+  else Event has already started
+    DB-->>Service: 0 rows updated (starts_at check failed)
+    Service->>DB: ROLLBACK
+    Service-->>Controller: BadRequestException ("Event has already started")
+    Controller-->>Attendee: 400 Bad Request
+  else Insufficient tickets
+    DB-->>Service: 0 rows updated (available_tickets < 2)
+    Service->>DB: ROLLBACK
+    Service-->>Controller: ConflictException ("Not enough seats available")
+    Controller-->>Attendee: 409 Conflict
+  else Update Succeeded
+    DB-->>Service: Updated row (id, ticketPrice = 50.00)
+    Note over Service,DB: Insert Booking with Snapshot
+    Service->>DB: INSERT INTO bookings (id, user_id, event_id, ticket_count,<br/>unit_price_at_booking, total_price, status, booked_at)<br/>VALUES (uuid, :userId, :eventId, 2, 50.00, 100.00, 'CONFIRMED', NOW())
+    DB-->>Service: Booking created
+    Service->>DB: COMMIT TRANSACTION
+    Service-->>Controller: BookingReceiptDTO
+    Controller-->>Attendee: 201 Created (Booking details)
+  end
+```
+
+### 3.2 Booking Cancellation Flow (One-Time Safe Restoration)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Attendee
+  participant Controller as BookingsController
+  participant Service as BookingService
+  participant DB as PostgreSQL
+
+  Attendee->>Controller: POST /api/bookings/:id/cancel (Bearer JWT)
+  Controller->>Controller: Auth Guard (extract userId)
+  Controller->>Service: cancelBooking(bookingId, userId)
+  Service->>DB: BEGIN TRANSACTION
+  Note over Service,DB: Select Booking with Lock and Validate Ownership
+  Service->>DB: SELECT b.*, e.starts_at FROM bookings b<br/>JOIN events e ON b.event_id = e.id<br/>WHERE b.id = :id FOR UPDATE
+  alt Booking not found
+    Service->>DB: ROLLBACK
+    Controller-->>Attendee: 404 Not Found
+  else Not Booking Owner (b.user_id != userId)
+    Service->>DB: ROLLBACK
+    Controller-->>Attendee: 403 Forbidden ("You cannot cancel another user's booking")
+  else Already Cancelled (b.status == 'CANCELLED')
+    Service->>DB: ROLLBACK
+    Controller-->>Attendee: 400 Bad Request ("Booking is already cancelled")
+  else Event Already Started (e.starts_at <= NOW())
+    Service->>DB: ROLLBACK
+    Controller-->>Attendee: 400 Bad Request ("Cannot cancel booking after event has started")
+  else Cancellation Permitted
+    Service->>DB: UPDATE bookings SET status = 'CANCELLED', cancelled_at = NOW()<br/>WHERE id = :id
+    Service->>DB: UPDATE events SET available_tickets = available_tickets + b.ticket_count<br/>WHERE id = b.event_id
+    Service->>DB: COMMIT
+    Controller-->>Attendee: 200 OK ({ status: "CANCELLED", ... })
+  end
+```
+
+---
+
+## 4. REST API Contract & DTO Specifications
+
+All endpoints prefix: `/api`.
+
+### 4.1 Authentication Endpoints
+
+#### `POST /api/auth/register`
+- **Access:** Public
+- **Request Body:**
+  ```json
+  {
+    "email": "user@example.com",
+    "password": "Password123!"
+  }
+  ```
+  - Validation: `email` must be valid format, trimmed, lowercase. `password` $\ge 8$ chars, must contain at least 1 letter and 1 number. Any `role` field in body is forbidden and rejected.
+- **Success Response (201 Created):**
+  ```json
+  {
+    "user": {
+      "id": "c7a845cf-81b2-4d05-b072-5bb9f91a9fbb",
+      "email": "user@example.com",
+      "role": "ATTENDEE"
+    },
+    "accessToken": "eyJhbGciOi..."
+  }
+  ```
+- **Error Responses:**
+  - `400 Bad Request`: Validation failure.
+  - `409 Conflict`: `"User with this email already exists."`
+
+#### `POST /api/auth/login`
+- **Access:** Public
+- **Request Body:**
+  ```json
+  {
+    "email": "user@example.com",
+    "password": "Password123!"
+  }
+  ```
+- **Success Response (200 OK):**
+  ```json
+  {
+    "user": {
+      "id": "c7a845cf-81b2-4d05-b072-5bb9f91a9fbb",
+      "email": "user@example.com",
+      "role": "ATTENDEE"
+    },
+    "accessToken": "eyJhbGciOi..."
+  }
+  ```
+- **Error Responses:**
+  - `401 Unauthorized`: `"Invalid credentials."` (Generic error preventing user enumeration).
+
+---
+
+### 4.2 Events Endpoints
+
+#### `GET /api/events`
+- **Access:** Public
+- **Query Parameters:**
+  - `page`: integer (default 1, $\ge 1$)
+  - `limit`: integer (default 20, max 50)
+- **Response (200 OK):**
+  ```json
+  {
+    "data": [
+      {
+        "id": "0df006d6-fcf9-4ee2-bb8a-df596791ffb3",
+        "eventCode": "TECH-2026",
+        "name": "Global Tech Summit 2026",
+        "venue": "Convention Hall A",
+        "category": "CONFERENCE",
+        "startsAt": "2026-12-15T18:00:00.000Z",
+        "ticketPrice": "99.50",
+        "availableTickets": 150
+      }
+    ],
+    "meta": {
+      "total": 1,
+      "page": 1,
+      "limit": 20,
+      "totalPages": 1
+    }
+  }
+  ```
+
+#### `GET /api/events/search`
+- **Access:** Public
+- **Query Parameters:**
+  - `name`: string (optional, partial match)
+  - `venue`: string (optional, partial match)
+  - `category`: string (optional, exact match on enum)
+  - `startDate`: ISO timestamp (optional, `startsAt >= startDate`)
+  - `endDate`: ISO timestamp (optional, `startsAt <= endDate`)
+  - `minPrice`: decimal string (optional, `ticketPrice >= minPrice`)
+  - `maxPrice`: decimal string (optional, `ticketPrice <= maxPrice`)
+  - `page`: integer (default 1)
+  - `limit`: integer (default 20)
+- **Response (200 OK):** Same pagination structure as `GET /api/events`.
+
+#### `POST /api/events`
+- **Access:** Protected (`ADMIN` only)
+- **Request Body:**
+  ```json
+  {
+    "eventCode": "TECH-2026",
+    "name": "Global Tech Summit 2026",
+    "venue": "Convention Hall A",
+    "category": "CONFERENCE",
+    "startsAt": "2026-12-15T18:00:00.000Z",
+    "ticketPrice": 99.50,
+    "availableTickets": 150
+  }
+  ```
+- **Response (201 Created):** Full created event object.
+- **Error Responses:**
+  - `400 Bad Request`: Invalid fields or `startsAt` in the past.
+  - `401 Unauthorized`: Missing/invalid token.
+  - `403 Forbidden`: Authenticated user is not an Admin.
+  - `409 Conflict`: Event code already exists.
+
+#### `PUT /api/events/:id`
+- **Access:** Protected (`ADMIN` only)
+- **Request Body:** Update fields (`eventCode`, `name`, `venue`, `category`, `startsAt`, `ticketPrice`).
+- **Response (200 OK):** Updated event object.
+- **Error Responses:** `400`, `401`, `403`, `404`, `409`.
+
+#### `DELETE /api/events/:id`
+- **Access:** Protected (`ADMIN` only)
+- **Behavior:** Sets `isArchived: true` and `archivedAt: now()`.
+- **Response (200 OK):**
+  ```json
+  {
+    "message": "Event archived successfully.",
+    "id": "0df006d6-fcf9-4ee2-bb8a-df596791ffb3"
+  }
+  ```
+
+#### `POST /api/events/:id/add-seats`
+- **Access:** Protected (`ADMIN` only)
+- **Request Body:**
+  ```json
+  {
+    "seats": 50
+  }
+  ```
+- **Response (200 OK):**
+  ```json
+  {
+    "id": "0df006d6-fcf9-4ee2-bb8a-df596791ffb3",
+    "availableTickets": 200,
+    "added": 50
+  }
+  ```
+
+---
+
+### 4.3 Bookings Endpoints
+
+#### `POST /api/events/:id/book`
+- **Access:** Protected (Authenticated attendee)
+- **Request Body:**
+  ```json
+  {
+    "tickets": 2
+  }
+  ```
+- **Response (201 Created):**
+  ```json
+  {
+    "id": "e3b0c442-98fc-1c14-9afb-4c8996fb9242",
+    "eventId": "0df006d6-fcf9-4ee2-bb8a-df596791ffb3",
+    "eventName": "Global Tech Summit 2026",
+    "ticketCount": 2,
+    "unitPriceAtBooking": "99.50",
+    "totalPrice": "199.00",
+    "status": "CONFIRMED",
+    "bookedAt": "2026-12-11T14:30:00.000Z"
+  }
+  ```
+- **Error Responses:**
+  - `400 Bad Request`: Invalid count, event has started, or event is archived.
+  - `401 Unauthorized`: Not logged in.
+  - `404 Not Found`: Event not found.
+  - `409 Conflict`: Insufficient tickets available.
+
+#### `GET /api/bookings/me`
+- **Access:** Protected (Returns caller's bookings only)
+- **Response (200 OK):** Array of booking objects populated with event summary.
+
+#### `POST /api/bookings/:id/cancel`
+- **Access:** Protected (Booking owner only)
+- **Response (200 OK):**
+  ```json
+  {
+    "id": "e3b0c442-98fc-1c14-9afb-4c8996fb9242",
+    "status": "CANCELLED",
+    "cancelledAt": "2026-12-11T15:00:00.000Z",
+    "message": "Booking successfully cancelled. Tickets returned to inventory."
+  }
+  ```
+- **Error Responses:**
+  - `400 Bad Request`: Event already started OR booking already cancelled.
+  - `401 Unauthorized`: Not logged in.
+  - `403 Forbidden`: Attempting to cancel another user's booking.
+  - `404 Not Found`: Booking not found.
+
+---
+
+## 5. Frontend SPA Screen Architecture & Design Tokens
+
+### 5.1 Route & Screen Map
+
+```text
+/                      -> Event Discovery Dashboard (Upcoming events, search & filters)
+/login                 -> Sign In Form
+/register              -> Account Registration Form
+/bookings/me           -> My Bookings (List of reservations with Cancel action)
+/admin/events          -> Admin Event Management (List, Add Seats, Create, Edit, Archive)
+```
+
+### 5.2 Design Tokens & UI Guidelines (Tailwind CSS)
+- **Color Palette:**
+  - Primary / Brand: Emerald (`emerald-600`, `emerald-700`, `emerald-800`)
+  - Neutral / Surface: Stone (`stone-50`, `stone-100`, `stone-200`, `stone-800`, `stone-900`)
+  - Accent / Attention: Amber (`amber-600`) for warnings / low seat counts
+  - Danger / Error: Rose / Red (`rose-600`, `red-700`) for cancellation / errors
+- **Typography:** Inter, clean sans-serif; clear scale: `text-sm`, `text-base`, `text-lg`, `text-xl`, `text-3xl`.
+- **States & Accessibility:**
+  - Focus visible outlines (`focus:ring-2 focus:ring-emerald-500 focus:outline-none`).
+  - Disabled states (`disabled:opacity-50 disabled:cursor-not-allowed`) for sold-out events and already-started events.
+  - ARIA attributes: `aria-live="polite"` for dynamic search results, `role="alert"` for error banners.
