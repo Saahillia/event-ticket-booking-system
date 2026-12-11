@@ -93,17 +93,18 @@ ADR before implementing the affected endpoint or behavior.
 | Event categories | ADR-002 selects fixed `CONCERT`, `CONFERENCE`, `SPORTS`, `THEATRE`, and `OTHER` values. | Implemented for P3-01; use in P3-02. |
 | Account fields/API payloads | PDF requires registration/login but does not define exact DTO field names, response shape, or validation limits. Specify email/user identifier and password fields, normalization, and response contract in the API LLD. | Before auth API/UI. |
 | Price/currency | ADR-002 selects INR, `Decimal(10,2)` persistence, and decimal-string API values; never use floating point. | Implemented for P3-01; use for P3-02/P4. |
-| Search semantics | Define partial/exact matching, case handling, date-range inclusivity, combined-filter behavior, sort order, and pagination contract. | Before search API/UI. |
+| Search semantics | P3-02 owner decision: AND-combine filters; case-insensitive partial name/venue; exact category; inclusive date/price bounds; upcoming non-archived events; sort by `startsAt` then `id`; page 1, default 20, max 50 and max page 10,000. Date inputs represent viewer-local calendar days. | Implemented and verified in P3-02. |
 | HTTP error contract | PDF requires clear errors but does not prescribe status/body formats. Document validation, authentication, authorization, duplicate, not-found, inventory-conflict, and rate-limit responses. | Before API implementation. |
 | Event removal | ADR-002 selects soft archival, idempotent repeat archive, and booking-history preservation. | Implemented and PostgreSQL-tested in P3-01. |
 | Inventory model | Keep available inventory as a nonnegative integer; adding seats increases it. Decide whether a separate total capacity is needed before schema. | Before event/booking schema. |
-| Rate limiting | P2-02 selects auth limits; P3-01 selects 30 requests per 15 minutes per direct IP per event mutation route. Shared storage is required before multi-instance deployment; P3-02/P4 still need route policies. | Implemented and HTTP-tested for auth and P3-01 routes; before P3-02/P4 and shared storage before replicas. |
-| Pagination/search bounds | Use bounded pagination and filter lengths/ranges; select defaults and maximums in the API contract, then tune from realistic usage. | Before event listing/search. |
+| Rate limiting | P2-02 selects auth limits; P3-01 selects 30 requests per 15 minutes per direct IP per mutation route; P3-02 selects 60 per 15 minutes per direct IP per public read route. Shared storage is required before multi-instance deployment. | P3-01 and P3-02 implemented/tested; P4 policy and shared storage before replicas. |
+| Pagination/search bounds | P3-02 selects page 1, default limit 20, maximum 50, bounded filter lengths/ranges, and chronological stable ordering. | Implemented and verified in P3-02. |
+| UI locale | Owner selects Indian presentation (`en-IN`, 24-hour event time, INR with ₹) across the product while retaining each viewer's browser timezone. | Implemented in P3-02; preserve for later UI slices. |
 | Production target | Assessment permits deployment as optional. Decide hosting and production scope before creating deployment infrastructure; if public, all release gates apply. | Before deployment exposure. |
 
-The event read-access ambiguity is already called out in
-[assessment traceability](../requirements/assessment-traceability.md). Do not
-implement those reads until the decision is recorded.
+The event read-access ambiguity is resolved in ADR-002:
+`GET /api/events` and `GET /api/events/search` are public. Implement these
+routes with the bounded contracts recorded above and in the domain LLD.
 
 ## 4. Milestones and acceptance gates
 
@@ -118,10 +119,10 @@ are not satisfied.
 |---|---|---|
 | 0. Product, repository, and design readiness | **Partial** | Assessment/scope/HLD/security docs, Domain LLD/API specs, and workspace exist. P0-02 clean-checkout setup has not been verified from a fresh clone, and P0-04 licensing/visibility remains blocked. |
 | 1. Persistence and test foundation | **Verified on P1 and integrated on P2** | The original P1 worktree remains intact. Its migration and guarded test harness were copied into the P2 branch; the clean test database migration and seven persistence/readiness tests pass there. |
-| 2. Authentication, identity, and abuse controls | **Verified** | P2-01 PostgreSQL-backed authentication and P2-02 auth-route abuse controls are verified on `feature/phase-2-auth-abuse-controls`. P3-01 event mutation limits are also verified; P3-02/P4 policies and production multi-instance storage remain. |
-| 3. Events API and discovery | **In progress** | P3-01 administrator mutation API and standalone form components are verified on `feature/phase-3-events`; P3-02 public listing/search has not started. |
+| 2. Authentication, identity, and abuse controls | **Verified** | P2-01 PostgreSQL-backed authentication and P2-02 auth-route abuse controls are verified on `feature/phase-2-auth-abuse-controls`. P3-01/P3-02 event limits are verified; P4 policy and production multi-instance storage remain. |
+| 3. Events API and discovery | **Verified** | P3-01 administrator mutation API and standalone form components, and P3-02 public listing/search with the owner-reviewed discovery page, are verified on `feature/phase-3-events`. |
 | 4. Booking transaction and attendee booking | **Not started** | No booking routes, transaction, price snapshot, owner cancellation, or concurrency evidence. |
-| 5. Frontend journeys and accessibility | **Partial foundation only** | Static React/Tailwind starter screen and render test exist; no functional routes or user journeys. |
+| 5. Frontend journeys and accessibility | **Partial** | P3-02 delivers an API-backed discovery/search page with UI tests; routed auth/admin journeys and booking flows remain. |
 | 6. Hardening, CI, and release readiness | **Partial documentation only** | Security baseline, audit, and AI/developer rules exist; application controls, CI, scans, and operational runbooks are not implemented. |
 | 7. Deployment and live operations | **Not started** | No deployment configuration, production environment, live URL, operational monitoring, or restore drill is documented. Deployment is optional in the assessment. |
 | 8. Assessment submission | **Not started** | No verified final screenshots, final test report, original prompt exports folder, or verified bundle is documented. |
@@ -822,7 +823,219 @@ the original plan after the implementation and represent it as pre-planning.
 
 ### P3-02 — Event discovery and search
 
-- **Status:** Not started
+- **Status:** Verified on `feature/phase-3-events` (2026-12-11)
+- **Execution plan and rationale (2026-12-11; owner decisions recorded before implementation):**
+  - **Scope:** Add public `GET /api/events` and `GET /api/events/search`,
+    validated query contracts, bounded database-backed pagination, a
+    responsive API-backed discovery/search page at `/`, and a focused
+    browser feedback checkpoint. Use the existing React/Vite app root; do
+    not add a router or UI/data dependency for this single public page.
+  - **Exclusions:** Admin mutation form routing/session integration remains
+    P5-01/P5-03. Booking and complete attendee journeys remain P4/P5. No
+    admin-only list endpoint, payment, user-supplied SQL ordering, or
+    speculative filtering is added here.
+  - **Acceptance:** Anonymous visitors can browse upcoming, non-archived
+    events; optional filters are AND-combined; name/venue are
+    case-insensitive partial matches; category is exact; start/end timestamps
+    and price bounds are inclusive. Results are ordered by `startsAt` ascending
+    then `id` ascending, with page default 1 and maximum 10,000, limit default
+    20, and maximum 50.
+    Sold-out events remain visible with a clear state. The UI provides
+    loading, populated, empty/no-match, validation, and recoverable error
+    states; keyboard-accessible filters and event cards display date/time in
+    `en-IN`, 24-hour format, in the viewer's local timezone, and ticket prices
+    as INR without binary floating-point calculations.
+  - **Dependencies:** P0-01 public-read decision and P1-01 event persistence
+    are verified; P3-01 event schema/DTO patterns are verified on the current
+    phase branch. Branch is `feature/phase-3-events`. No schema migration is
+    planned: the existing `[startsAt, isArchived]` index matches the primary
+    upcoming-event predicate/order; category already has an index.
+  - **Affected layers/files:** Add public controller/query DTOs and shared
+    read/query orchestration in the backend events module; add independently
+    configurable public-read throttling; add frontend event API, search/list
+    UI, date/price format helpers only where useful, and focused UI tests.
+    Update the API LLD, ADR-002, requirements/scope, status, README, security
+    audit, and a P3-02 learning note after verification.
+  - **API/data contract:** `GET /api/events?page=1&limit=20` lists upcoming
+    events. `GET /api/events/search` accepts optional `name`, `venue`,
+    `category`, `startDate`, `endDate`, `minPrice`, `maxPrice`, `page`, and
+    `limit`. Page numbers are bounded to 1–10,000; limit is 1–50. Filters
+    combine with AND; strings are bounded; timestamps require
+    an explicit offset; price values are bounded decimal strings; invalid
+    reversed ranges return 400. Response uses `{ data, meta: { total, page,
+    limit, totalPages } }` with the existing safe event fields and exact
+    decimal-string price. Date inputs in the UI define complete calendar days
+    in the viewer's local timezone and are converted to offset-bearing UTC
+    instants before the request.
+  - **Rate-limit/security contract:** Public read routes are limited to 60
+    requests per 15 minutes per direct peer IP per route. Express proxy trust
+    remains disabled; forwarded headers are not treated as client identity.
+    Use a separately configurable policy from the P3-01 mutation limit.
+    Current in-memory counters are local-development/single-process only.
+    Validate query DTOs at runtime; use typed Prisma filters, no raw SQL or
+    user-controlled ordering; return allowlisted public DTOs with no user or
+    credential fields. Public access does not expose bookings or admin data.
+  - **Data flow:** Browser form state builds a bounded query through a small
+    typed API boundary; Nest validates and rate-limits the public request;
+    EventsService applies upcoming/archive predicates and AND filters using
+    Prisma, executes bounded count/page queries, and returns a safe page DTO;
+    React renders the response or an explicit loading/empty/error state.
+  - **Verification:** Add failing HTTP tests first for public access, filters,
+    ranges, pagination, sort stability, archived/past exclusion, response
+    allowlist, and `429`/`Retry-After`. Add PostgreSQL integration coverage for
+    actual filters/order/count and archived/past behavior; mocks alone do not
+    prove database query behavior. Add UI/API-client tests for filter
+    serialization, date boundaries, exact INR display, loading/empty/error,
+    accessible keyboard use, and real response rendering. Run focused tests,
+    PostgreSQL suite, typechecks, lint, builds, and `git diff --check`.
+  - **Interactive testing:** Once the first API-backed listing page has
+    loading/empty/error states, start the local app and pause for the owner to
+    test it in a browser before implementing the remaining filter/polish
+    work. Incorporate reported issues, rerun focused checks, then resume the
+    card. Do not mark the card verified until implementation checks pass and
+    user feedback has been addressed or explicitly declined.
+  - **Browser-feedback checkpoint (2026-12-11):** The first full vertical slice
+    is running at `http://localhost:5173/` through the existing Vite server and
+    the local API on port 3000, using the guarded loopback PostgreSQL test
+    database. The live page rendered a sample event. The API-backed UI now
+    includes filters, inclusive viewer-local date conversion, exact INR
+    formatting, loading/results/empty/error states, retry, sold-out status,
+    and bounded pagination. Pause here for owner feedback; P3-02 remains
+    **In progress** until feedback is addressed and the final review is done.
+  - **Owner feedback and revised visual plan (2026-12-11):** The owner
+    confirmed the page is an initial working iteration and approved polishing
+    the existing P3-02 discovery scope in a warm-editorial direction. Keep the
+    API contract, filters, pagination, and future P4/P5 boundaries unchanged.
+    Add a more intentional hero and page hierarchy, a subtle locally-authored
+    CSS gradient/abstract backdrop instead of a remote image, a restrained
+    translucent filter surface with readable contrast, clearer event cards,
+    and subtle CSS transitions/entrance effects that respect
+    `prefers-reduced-motion`. Keep event cards mostly solid for legibility.
+    Add only a working in-page “Browse events” jump; do not add dead links,
+    booking/auth/admin behavior, external image assets, or new dependencies.
+    Affected files are the discovery page, shared frontend CSS, focused UI
+    tests, and the P3-02 learning note. No API, schema, or migration changes
+    are planned.
+  - **Refinement acceptance and verification:** Existing search, clear,
+    pagination, loading/empty/error/retry, local-date, INR, sold-out, and
+    response-validation behavior must remain. Keep semantic controls,
+    keyboard focus, contrast, responsive layout, and reduced-motion behavior.
+    Re-run frontend tests, lint, typecheck, and build, then re-open the local
+    browser preview for a second owner feedback checkpoint. Use local CSS
+    rather than third-party imagery to avoid external requests, licensing
+    uncertainty, and image-loading/performance regressions. Visual-only
+    rollback is limited to the discovery page/CSS; no data or API migration is
+    involved.
+  - **Visual iteration result (2026-12-11):** Implemented the warm-editorial
+    hero, local CSS illustration/ambient gradients, readable glass-style
+    filter surface, revised event cards, in-page browse anchor, responsive
+    layout, and reduced-motion-aware transitions. No external images or
+    dependencies were added. `pnpm --dir frontend test` passed (32 tests);
+    frontend lint, typecheck, and production build passed. The revised page was
+    reopened in the integrated browser and rendered the sample event. A
+    follow-up owner visual/interaction review was requested at this point; the
+    subsequent feedback and resulting filter-panel refinement are recorded
+    below. P3-02 remained **In progress** at that point.
+  - **Second owner feedback and filter presentation plan (2026-12-11):** The
+    owner asked to make useful event filters easier to find and selected
+    organizing the existing filters behind a **Filters** control. Keep the
+    current name, venue, category, viewer-local date, and min/max price
+    criteria and their API query semantics unchanged; do not add new criteria,
+    sorting, API fields, or dependencies. Start with the panel collapsed so
+    the discovery page stays compact, expose an accessible toggle with
+    `aria-expanded`/`aria-controls`, and preserve draft values when it is
+    collapsed and reopened. Search and Clear retain their current explicit
+    behavior, including the same backend validation and bounded API request.
+    Add focused UI tests first for disclosure, draft retention, and submitting
+    the existing filters; then verify frontend tests, lint, typecheck, build,
+    diff checks, and the live browser interaction. This is frontend-only:
+    event data remains public, query validation/rate limits stay server-side,
+    and no persistence, migration, API, or security-boundary change is needed.
+    If needed, rollback is limited to the discovery-page control and its tests;
+    no data or API migration is involved.
+  - **Arrow indicator refinement plan (2026-12-11):** Follow-up owner feedback
+    requested a directional arrow cue on the Filters control. Replace the
+    plus/minus mark with a downward-pointing arrow when collapsed and rotate it
+    upward when expanded; use a short transform transition and disable it for
+    `prefers-reduced-motion`. Keep the arrow decorative (`aria-hidden`) because
+    `aria-expanded` already exposes the state. No search behavior, dependency,
+    API, or data changes are in scope. Verify both disclosure states in the
+    live browser and retain the existing automated toggle coverage.
+  - **Checkpoint verification:** `pnpm --dir backend test` passed (51 tests);
+    `pnpm --dir backend test:e2e` passed (40 tests);
+    `pnpm --dir backend test:postgres` passed (17 tests across 3 files, with
+    the guarded test migration applied); `pnpm --dir frontend test` passed
+    (31 tests). Backend/frontend typechecks and builds passed. Frontend lint
+    passed. Backend lint passed with two existing `unbound-method` warnings in
+    `backend/src/app.controller.spec.ts`. The live browser preview was verified
+    through the integrated browser; owner visual/interaction feedback is not
+    yet received. The walkthrough and rationale are in
+    `docs/learning/03-public-event-discovery.md`.
+  - **Filter disclosure outcome (2026-12-11):** Added focused tests first; the
+    initial run failed because the Filters control did not exist, and the tests
+    passed after adding the accessible disclosure while preserving the current
+    search query behavior. `pnpm --dir frontend test` passed (33 tests),
+    frontend lint, typecheck, and build passed. In the integrated browser, the
+    Filters control opened the existing criteria and an event-name search
+    returned the matching sample event from the local API. The final arrow
+    points down when collapsed and up when expanded; both states were checked
+    visually. The transition uses Tailwind's reduced-motion variant, but
+    reduced-motion browser emulation was not run. No backend checks were rerun
+    because backend code/contracts did not change. The owner reviewed the
+    final filter/arrow behavior and approved it. P3-02 is **Verified**.
+  - **P3-02 changed files:** Backend: `backend/.env.example`,
+    `backend/src/events/public-events.controller.ts`,
+    `backend/src/events/dto/event-pagination-query.dto.ts`,
+    `backend/src/events/dto/search-events-query.dto.ts`,
+    `backend/src/events/events-rate-limit.config.ts`,
+    `backend/src/events/events-rate-limit.config.spec.ts`,
+    `backend/src/events/events.module.ts`, `backend/src/events/events.service.ts`,
+    `backend/test/events.discovery.e2e-spec.ts`,
+    `backend/test/events.discovery.rate-limit.e2e-spec.ts`, and
+    `backend/test/events.persistence.integration-spec.ts`. Frontend:
+    `frontend/src/App.tsx`, `frontend/src/App.test.tsx`,
+    `frontend/src/events/EventDiscoveryPage.tsx`,
+    `frontend/src/events/events.api.ts`, `frontend/src/events/events.api.test.ts`,
+    `frontend/src/events/date-range.ts`, `frontend/src/events/date-range.test.ts`,
+    `frontend/src/events/event-formatting.ts`,
+    `frontend/src/events/event-formatting.test.ts`, `frontend/src/index.css`,
+    and `frontend/vite.config.ts`. Documentation: `README.md`,
+    `docs/architecture/domain-low-level-design.md`,
+    `docs/decisions/ADR-002-product-and-domain-decisions.md`,
+    `docs/development/current-status.md`,
+    `docs/development/environment-configuration.md`,
+    `docs/development/implementation-plan.md`,
+    `docs/development/project-audit.md`, `docs/learning/03-public-event-discovery.md`,
+    `docs/requirements/product-scope.md`, and
+    `docs/security/security-readiness-audit.md`.
+  - **Final automated verification (2026-12-11):** `pnpm test` passed (51
+    backend, 33 frontend); `pnpm test:e2e` passed (40 HTTP tests);
+    `pnpm --filter @event-booking/backend test:postgres` passed (17
+    PostgreSQL tests); `pnpm lint`, `pnpm typecheck`, and `pnpm build` passed.
+    Backend lint retains two pre-existing `unbound-method` warnings in
+    `backend/src/app.controller.spec.ts`. `git diff --check` passed. The local
+    preview returned HTTP 200 at the frontend and API health endpoints, and
+    `GET /api/events` returned the expected paginated sample event response.
+    The owner-approved filter/arrow interaction evidence is recorded above;
+    this HTTP probe does not claim a new visual browser review.
+  - **Alternatives/trade-offs:** Keep read endpoints public as accepted in
+    ADR-002. Use two REST endpoints with shared service/query logic rather
+    than a new generic search framework. Reuse the existing database index
+    rather than adding an unmeasured migration. Do not add a routing or query
+    library for one page; P5 can introduce shared route/session architecture
+    when multiple journeys exist. Browser-local date filtering aligns with
+    the displayed event time but means different viewers may search different
+    instants for the same calendar date.
+  - **Risks/rollback:** Query DTO bounds and maximum page size constrain
+    database work; public read throttling is not distributed and is not
+    production protection. No schema migration is planned. Roll back only
+    P3-02 code/docs on this phase branch; preserve P3-01 and all user changes.
+  - **After P3:** A complete booking journey cannot be wired yet because P4
+    booking APIs do not exist. Follow the dependency board: implement P4
+    booking/cancellation first, then P5 API/session and attendee/admin
+    journeys on their respective phase branches. The owner wants browser
+    feedback during frontend delivery and a complete-process browser test
+    after those prerequisites are implemented.
 - **Outcome:** visitors/attendees find upcoming events and understand whether
   tickets can be booked.
 - **UI:** responsive home/list page with search; filters for name, venue,

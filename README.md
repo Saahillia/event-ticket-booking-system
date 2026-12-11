@@ -4,7 +4,7 @@ A full-stack event ticket booking application developed from the Incubyte Event 
 
 ## Project status
 
-**Phase 2 and P3-01 administrator event management are verified; P3-02 event discovery/search is next** on `feature/phase-3-events`. P3-01 provides protected event mutation APIs and tested standalone admin form components. Its contract uses INR decimal-string prices, browser-local admin time converted to UTC, and configurable per-IP mutation limits. The forms are not yet routed or connected to an API/session; public listing/search and booking are also pending. The in-memory limiter is single-process only. See [current project status](docs/development/current-status.md) and the [implementation plan](docs/development/implementation-plan.md).
+**Phase 2, P3-01, and P3-02 are verified** on `feature/phase-3-events`. P3-01 provides protected event mutation APIs and tested standalone admin form components. P3-02 adds public listing/search with bounded pagination and an owner-reviewed discovery page with accessible filters. Its approved presentation uses INR and Indian locale formatting while retaining each viewer's local timezone. The API/session wiring for admin forms remains P5; booking remains P4. Current throttling is single-process only. See [current project status](docs/development/current-status.md) and the [implementation plan](docs/development/implementation-plan.md).
 
 ## Product overview
 
@@ -75,9 +75,9 @@ docker compose up -d postgres
 pnpm dev
 ```
 
-The web development server is available at `http://localhost:5173`; the API listens on `http://localhost:3000` and exposes process liveness at `http://localhost:3000/api/health` and database readiness at `http://localhost:3000/api/health/ready`. PostgreSQL runs locally on port `5432`. Registration/login persist users through Prisma/PostgreSQL and are covered by migration-backed integration tests. Admin event mutation APIs are implemented; public event discovery and booking APIs are not. Frontend journeys, including routing the standalone auth/admin forms, are also pending.
+The web development server is available at `http://localhost:5173`; the API listens on `http://localhost:3000` and exposes process liveness at `http://localhost:3000/api/health` and database readiness at `http://localhost:3000/api/health/ready`. PostgreSQL runs locally on port `5432`. Registration/login persist users through Prisma/PostgreSQL and are covered by migration-backed integration tests. Admin event mutation APIs are implemented. The public event list/search API and discovery page are implemented and browser-reviewed in P3-02; existing filters are grouped behind a disclosure control. Booking APIs remain P4. Frontend session/routing for the standalone auth/admin forms remains P5.
 
-The root `.env` is for Docker Compose; `backend/.env` is for backend runtime configuration. Both are ignored by Git. The frontend currently needs no environment file because it has no API client configuration yet. See [environment configuration notes](docs/development/environment-configuration.md) before adding values.
+The root `.env` is for Docker Compose; `backend/.env` is for backend runtime configuration. Both are ignored by Git. The frontend calls the same-origin `/api` path, which Vite proxies to the local backend during development, so it currently needs no frontend environment file. See [environment configuration notes](docs/development/environment-configuration.md) before adding values.
 
 The backend now requires `JWT_SECRET` to start. Generate a unique local value
 with `openssl rand -base64 48` and place it in `backend/.env`; never commit it.

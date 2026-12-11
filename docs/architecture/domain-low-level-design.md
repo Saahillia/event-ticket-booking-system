@@ -362,9 +362,12 @@ with `Retry-After`. The current in-memory store is single-process only.
 
 #### `GET /api/events`
 - **Access:** Public
+- **Rate limit:** 60 requests per 15 minutes per direct peer IP for this route; configurable through `EVENT_PUBLIC_RATE_LIMIT` and `EVENT_PUBLIC_RATE_TTL_MS`. The in-memory store is single-process only.
+- **Result set:** Events with `startsAt > now()` and `isArchived = false`.
 - **Query Parameters:**
-  - `page`: integer (default 1, $\ge 1$)
-  - `limit`: integer (default 20, max 50)
+  - `page`: integer (optional, default 1, range 1–10,000)
+  - `limit`: integer (optional, default 20, range 1–50)
+- **Ordering:** `startsAt` ascending, then `id` ascending for stable page boundaries.
 - **Response (200 OK):**
   ```json
   {
@@ -391,17 +394,22 @@ with `Retry-After`. The current in-memory store is single-process only.
 
 #### `GET /api/events/search`
 - **Access:** Public
+- **Rate limit:** 60 requests per 15 minutes per direct peer IP for this route; configurable through `EVENT_PUBLIC_RATE_LIMIT` and `EVENT_PUBLIC_RATE_TTL_MS`.
+- **Result set:** Same upcoming, non-archived event set as `GET /api/events`. Supplied filters combine with AND.
 - **Query Parameters:**
-  - `name`: string (optional, partial match)
-  - `venue`: string (optional, partial match)
+  - `name`: string (optional, case-insensitive partial match, bounded length)
+  - `venue`: string (optional, case-insensitive partial match, bounded length)
   - `category`: string (optional, exact match on enum)
-  - `startDate`: ISO timestamp (optional, `startsAt >= startDate`)
-  - `endDate`: ISO timestamp (optional, `startsAt <= endDate`)
-  - `minPrice`: decimal string (optional, `ticketPrice >= minPrice`)
-  - `maxPrice`: decimal string (optional, `ticketPrice <= maxPrice`)
-  - `page`: integer (default 1)
-  - `limit`: integer (default 20)
+  - `startDate`: ISO timestamp with explicit offset (optional, inclusive lower bound: `startsAt >= startDate`)
+  - `endDate`: ISO timestamp with explicit offset (optional, inclusive upper bound: `startsAt <= endDate`)
+  - `minPrice`: bounded decimal string (optional, inclusive lower bound: `ticketPrice >= minPrice`)
+  - `maxPrice`: bounded decimal string (optional, inclusive upper bound: `ticketPrice <= maxPrice`)
+  - `page`: integer (optional, default 1, range 1–10,000)
+  - `limit`: integer (optional, default 20, range 1–50)
+- **Validation:** Reject malformed values and reversed date or price ranges with `400 Bad Request`. The frontend interprets date controls as full days in the viewer's browser timezone and sends explicit UTC instants.
+- **Ordering:** `startsAt` ascending, then `id` ascending for stable page boundaries.
 - **Response (200 OK):** Same pagination structure as `GET /api/events`.
+- **Presentation:** Event timestamps display in the viewer's browser timezone using `en-IN` and a 24-hour clock; INR amounts display as exact decimal strings with `₹`.
 
 #### `POST /api/events`
 - **Access:** Protected (`ADMIN` only)

@@ -3,6 +3,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from '../auth/auth.module.js';
 import { EventsController } from './events.controller.js';
 import { getEventRateLimitConfig } from './events-rate-limit.config.js';
+import { PublicEventsController } from './public-events.controller.js';
 import { EventsService } from './events.service.js';
 
 @Module({
@@ -18,7 +19,7 @@ import { EventsService } from './events.service.js';
       },
     }),
   ],
-  controllers: [EventsController],
+  controllers: [EventsController, PublicEventsController],
   providers: [EventsService],
 })
 export class EventsModule {}

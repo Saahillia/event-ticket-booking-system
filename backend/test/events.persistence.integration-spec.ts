@@ -160,6 +160,117 @@ describe('Event persistence (PostgreSQL integration)', () => {
     ).toBe(8);
   });
 
+  it('applies public search filters together with inclusive date and price bounds', async () => {
+    const startsAt = new Date(Date.now() + 60 * 60_000);
+    const prefix = `DISCOVERY-${randomUUID()}`;
+    const matching = await prisma!.event.create({
+      data: {
+        eventCode: randomEventCode('DS'),
+        name: `${prefix} Tech Summit`,
+        venue: 'Central Hall',
+        category: Category.CONFERENCE,
+        startsAt,
+        ticketPrice: new Prisma.Decimal('99.50'),
+        availableTickets: 25,
+      },
+    });
+    eventIds.push(matching.id);
+    const wrongVenue = await prisma!.event.create({
+      data: {
+        eventCode: randomEventCode('DW'),
+        name: `${prefix} Tech Summit`,
+        venue: 'Different Place',
+        category: Category.CONFERENCE,
+        startsAt,
+        ticketPrice: new Prisma.Decimal('99.50'),
+        availableTickets: 25,
+      },
+    });
+    eventIds.push(wrongVenue.id);
+    const archived = await prisma!.event.create({
+      data: {
+        eventCode: randomEventCode('DA'),
+        name: `${prefix} Tech Archived`,
+        venue: 'Central Hall',
+        category: Category.CONFERENCE,
+        startsAt: new Date(startsAt.getTime() + 60_000),
+        ticketPrice: new Prisma.Decimal('99.50'),
+        availableTickets: 25,
+        isArchived: true,
+        archivedAt: new Date(),
+      },
+    });
+    eventIds.push(archived.id);
+
+    const response = await request(app!.getHttpServer())
+      .get('/api/events/search')
+      .query({
+        name: prefix.toLowerCase(),
+        venue: 'hall',
+        category: Category.CONFERENCE,
+        startDate: startsAt.toISOString(),
+        endDate: startsAt.toISOString(),
+        minPrice: '99.50',
+        maxPrice: '99.50',
+      })
+      .expect(200);
+
+    expect(response.body.data.map((event: { id: string }) => event.id)).toEqual(
+      [matching.id],
+    );
+    expect(response.body.meta).toEqual({
+      total: 1,
+      page: 1,
+      limit: 20,
+      totalPages: 1,
+    });
+  });
+
+  it('excludes past and archived events and keeps pagination order stable', async () => {
+    const prefix = `PAGE-${randomUUID()}`;
+    const sameStart = new Date(Date.now() + 2 * 60 * 60_000);
+    const laterStart = new Date(sameStart.getTime() + 60_000);
+    const first = await createDiscoveryEvent(prefix, sameStart);
+    const second = await createDiscoveryEvent(prefix, sameStart);
+    const third = await createDiscoveryEvent(prefix, laterStart);
+    await createDiscoveryEvent(
+      prefix,
+      new Date(Date.now() - 60_000),
+    );
+    const archived = await createDiscoveryEvent(
+      prefix,
+      new Date(sameStart.getTime() + 120_000),
+    );
+    await prisma!.event.update({
+      where: { id: archived.id },
+      data: { isArchived: true, archivedAt: new Date() },
+    });
+
+    const firstPage = await request(app!.getHttpServer())
+      .get('/api/events/search')
+      .query({ name: prefix, page: 1, limit: 1 })
+      .expect(200);
+    const secondPage = await request(app!.getHttpServer())
+      .get('/api/events/search')
+      .query({ name: prefix, page: 2, limit: 1 })
+      .expect(200);
+    const thirdPage = await request(app!.getHttpServer())
+      .get('/api/events/search')
+      .query({ name: prefix, page: 3, limit: 1 })
+      .expect(200);
+
+    const expectedOrder = [first, second]
+      .sort((left, right) => left.id.localeCompare(right.id))
+      .map((event) => event.id)
+      .concat(third.id);
+    expect([
+      firstPage.body.data[0]?.id,
+      secondPage.body.data[0]?.id,
+      thirdPage.body.data[0]?.id,
+    ]).toEqual(expectedOrder);
+    expect(firstPage.body.meta.total).toBe(3);
+  });
+
   it('archives an event without deleting a booking that references it', async () => {
     const created = await createEvent('PG-ARCHIVE-1', '25.00');
     const user = await prisma!.user.create({
@@ -221,6 +332,22 @@ describe('Event persistence (PostgreSQL integration)', () => {
     );
     return response.body as { id: string };
   }
+
+  async function createDiscoveryEvent(namePrefix: string, startsAt: Date) {
+    const event = await prisma!.event.create({
+      data: {
+        eventCode: randomEventCode('DP'),
+        name: `${namePrefix} Event`,
+        venue: 'Discovery Test Venue',
+        category: Category.CONCERT,
+        startsAt,
+        ticketPrice: new Prisma.Decimal('20.00'),
+        availableTickets: 5,
+      },
+    });
+    eventIds.push(event.id);
+    return event;
+  }
 });
 
 function eventCreateBody(eventCode: string, ticketPrice: string) {
@@ -233,6 +360,11 @@ function eventCreateBody(eventCode: string, ticketPrice: string) {
     ticketPrice,
     availableTickets: 5,
   };
+}
+
+function randomEventCode(prefix: string): string {
+  const suffix = randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase();
+  return `${prefix}-${suffix}`;
 }
 
 function eventUpdateBody(eventCode: string) {

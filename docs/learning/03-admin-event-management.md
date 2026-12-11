@@ -81,7 +81,8 @@ The selected in-memory throttler is suitable only for a local single-process
 setup. Multiple API instances would each have separate counters, so production
 needs a shared store and explicitly trusted proxy configuration. This
 configuration is a starting abuse-control policy, not proof of capacity.
-P3-02 discovery and P4 booking routes still need their own policies.
+P3-02 discovery now has its own public-read policy; P4 booking routes still
+need a dedicated policy.
 
 DTO allowlists and runtime validation reject extra fields and invalid values.
 This prevents mass assignment, such as a client supplying archive metadata or

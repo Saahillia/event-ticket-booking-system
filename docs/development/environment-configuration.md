@@ -4,7 +4,7 @@
 
 - Root `.env.example` is the tracked Docker Compose template; root `.env` contains local PostgreSQL container settings and is ignored by Git.
 - `backend/.env.example` is the tracked backend template; `backend/.env` contains local API settings and is ignored by Git.
-- The frontend currently has no `.env` because it does not yet need environment-specific configuration.
+- The frontend currently has no `.env`; its API client uses the same-origin `/api` path, which the Vite development server proxies to the backend.
 
 Do not put real passwords, signing keys, or production endpoints in `.env.example`, source code, screenshots, logs, or commits. Production values belong in the deployment platform's secret/environment manager.
 
@@ -25,6 +25,8 @@ Do not put real passwords, signing keys, or production endpoints in `.env.exampl
 | `AUTH_LOGIN_RATE_TTL_MS` | `backend/.env`: login rate-limit window | Defaults to `900000` (15 minutes); must be a positive integer no greater than `2147483647` |
 | `EVENT_MUTATION_RATE_LIMIT` | `backend/.env`: authenticated administrator requests per event mutation route and direct client IP | Defaults to `30`; must be a positive safe integer |
 | `EVENT_MUTATION_RATE_TTL_MS` | `backend/.env`: event mutation rate-limit window for each route | Defaults to `900000` (15 minutes); must be a positive integer no greater than `2147483647` |
+| `EVENT_PUBLIC_RATE_LIMIT` | `backend/.env`: public event list/search requests per route and direct client IP | Defaults to `60`; must be a positive safe integer |
+| `EVENT_PUBLIC_RATE_TTL_MS` | `backend/.env`: public event read rate-limit window for each route | Defaults to `900000` (15 minutes); must be a positive integer no greater than `2147483647` |
 | `INITIAL_ADMIN_EMAIL` | `backend/.env`: initial administrator identity | Required only when explicitly running the admin seed; no default identity is supplied |
 | `INITIAL_ADMIN_PASSWORD` | `backend/.env`: initial administrator credential | Required only when explicitly running the admin seed; use a unique secret and never commit or log it |
 
@@ -34,12 +36,13 @@ Make the PostgreSQL credentials and `DATABASE_URL` agree. URL-encode reserved ch
 
 The root file belongs to Docker Compose; the backend file belongs to the API process. Keeping them separate makes each application's configuration boundary clear. The backend's `DATABASE_URL` is consumed by Prisma and `JWT_SECRET` by the authentication module, never by the browser. Keeping these values server-side prevents exposing database credentials or signing keys to frontend code.
 
-The frontend does not need its own `.env` yet: it currently calls no API. When an API base URL is introduced, it will be a public frontend setting (Vite exposes `VITE_*` variables to browser code), so it must never contain a password or secret.
+The frontend calls the API through a relative `/api` URL; Vite proxies that path to `http://localhost:3000` during development. This avoids separate browser CORS configuration for local development and keeps the browser API origin same-origin. A future deployment that separates frontend and backend origins must configure routing and the backend CORS allowlist deliberately. If a public frontend API URL is later needed, remember that Vite exposes `VITE_*` values in browser bundles; they must never contain passwords or secrets.
 
-The auth and event mutation limits use an in-memory store and are reliable only
-for a single API process. Do not treat them as a production multi-instance
-control; deployment requires shared storage and trusted proxy configuration.
-The event mutation limiter runs after authentication and admin-role checks.
+Auth, event mutation, and public event-read limits use an in-memory store and
+are reliable only for a single API process. Do not treat them as a production
+multi-instance control; deployment requires shared storage and trusted proxy
+configuration. The event mutation limiter runs after authentication and
+admin-role checks; public read routes have a separate per-route policy.
 The backend explicitly limits JSON bodies to 100 KiB; this is a code-level
 bound rather than an environment override.
 

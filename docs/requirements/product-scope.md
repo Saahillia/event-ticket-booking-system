@@ -64,6 +64,7 @@ Administrative authorization is a server-side role check. A public registration 
 - **Admin bootstrap must be controlled.** Public registration cannot grant an admin role. ADR-002 selects a controlled seed requiring explicit credentials from secure environment variables; never commit defaults or credentials.
 - **Preserve booking history.** ADR-002 selects soft archival for event removal, retaining the event row and historical booking references. The behavior is implemented and PostgreSQL-tested in P3-01.
 - **Time is stored and compared consistently.** Persist instants in UTC. P3-01 implements admin date/time entry in the administrator's browser timezone and conversion to an ISO UTC instant. No venue timezone is stored; viewers see their local time, and daylight-saving transitions follow browser behavior. See ADR-002 for the rationale and trade-off.
+- **Indian UI presentation.** The owner selected `en-IN` presentation, 24-hour event times, and INR with the rupee symbol across the product, while retaining browser-local timezone display and date filtering. This changes formatting, not the underlying UTC instant or currency storage contract.
 
 ## Acceptance criteria for the first release
 
@@ -82,13 +83,12 @@ Payment capture/refunds, seat maps, waitlists, email/SMS delivery, third-party e
 
 ## Open decisions to resolve during implementation
 
-- Search matching, combined-filter behavior, date/price range inclusivity,
-  sort order, and bounded pagination for P3-02.
 - Whether a future admin journey needs an all-events/history list beyond the
   public upcoming list; P3-01 intentionally adds no admin-only list endpoint.
 - Production logout/revocation, signing-key rotation, and refresh-token policy.
 
 Event categories, code normalization, INR/decimal precision, public read access,
-archival, and P3-01 time entry are recorded in
+archival, P3-01 time entry, P3-02 search semantics, public read limits, and
+Indian UI presentation are recorded in
 [ADR-002](../decisions/ADR-002-product-and-domain-decisions.md). Do not reopen
 those decisions without documenting the requirement and consequences.
