@@ -372,6 +372,11 @@ describe("App", () => {
         }),
       }),
     );
+    expect(
+      await screen.findByRole("heading", {
+        name: "Find your next great experience.",
+      }),
+    ).toBeInTheDocument();
     const signOut = await screen.findByRole("button", { name: "Sign out" });
     await act(async () => {
       fireEvent.click(signOut);

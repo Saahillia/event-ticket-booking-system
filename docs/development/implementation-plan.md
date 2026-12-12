@@ -2848,6 +2848,21 @@ only for admins` failed because the route returned 404 instead of the expected
 - **Local verification:** the two focused auth assertions passed (2 tests);
   `pnpm test` passed backend 78/78 and frontend 102/102 with the normal
   parallel runner. GitHub confirmation is pending.
+- **Remote diagnostic result:** run `48992354229` passed the registration
+  assertion after explicitly waiting for the home route, but the logout test
+  still failed (101/102 frontend). This supports a transition race: its
+  `Sign out` query can match the login route's transitional header before the
+  redirect remounts the header. The test then clicks a detached node. This is
+  a test interaction ordering issue, not evidence that runtime logout failed.
+- **Final CI test adjustment plan (before test edit):** in the login/logout
+  test, wait for the home page heading after successful login and before
+  querying/clicking Sign out, matching the now-passing registration journey.
+  Preserve the existing logout assertion. Verify focused auth tests, the full
+  suite, then confirm with a remote run. No application behavior, data, API,
+  security, or deployment change; test-only.
+- **Local Green evidence:** both focused auth tests passed (2 tests), and
+  `pnpm test` passed backend 78/78 and frontend 102/102 after waiting for the
+  redirect to settle. Remote verification is pending.
 
 #### Initial P6-02 implementation and verification evidence (2026-12-12; superseded by the latest verification below)
 
