@@ -7,21 +7,25 @@ planned functionality. It contains no local environment values or credentials.
 
 ## Current phase
 
-**P5 is in progress on `feature/phase-5-frontend`.** P5-01 routing, auth API,
-and in-memory session behavior is implemented in the current uncommitted
-worktree and marked Implemented—unverified because session-expiry Red evidence
-and test/implementation commit chronology are incomplete. The branch starts at
-P4 commit `1baa08f`; see the P5-01 card for exact checks and the evidence gap.
-The owner-selected in-memory token policy in ADR-002 remains the contract.
+**P6 is in progress on `feature/phase-6-ci`**, created from pushed P5 commit
+`a088374`. P6-02's CI workflow is Partial: local non-DB checks pass, but the
+isolated PostgreSQL server is unavailable, the dependency audit detects a high
+Prisma-toolchain advisory, and no remote Actions run exists. P6-01 is active:
+its first focused slice implements API security headers and exact-origin CORS,
+with unit and full HTTP suites passing. The card remains Partial; exception
+redaction, request-ID logging, timeouts, production TLS/proxy, DB role review,
+and OWASP mapping remain open. P4-02 history/cancellation remains a separate,
+unintegrated backend dependency; no complete booking journey is claimed.
 
-P5-02 now connects attendee event cards to booking, adds `/my-bookings`, and
-implements loading, empty, retry, cancellation confirmation, and server refresh
-states. P5-03 adds `/admin/events` with create/edit/add-seats/archive flows and
-role-aware navigation. Frontend lint, typecheck, build, and 84 tests pass. Both
-cards remain Implemented—unverified because the work is uncommitted and the
-assessment's test-only/implementation history cannot be inspected. P4-02
-backend routes are in a separate Phase 4 worktree, not in the P5 branch base;
-therefore P5 booking history is not yet a working combined API journey.
+P5-01 through P5-03 are committed and pushed on
+`feature/phase-5-frontend` (`a088374`). Repeated verification passed:
+`pnpm --dir frontend lint`, `pnpm --dir frontend typecheck`,
+`pnpm --dir frontend build`, `pnpm --dir frontend test` (18 files, 84 tests),
+and `git diff --check`. This proves the frontend checks and mocked API-client
+journeys only. The assessment's separate test/implementation commit chronology
+was not created, and P4-02 backend routes were not integrated into P5; P5
+therefore remains Implemented—unverified. The in-memory bearer-token policy in
+ADR-002 remains the contract.
 
 **P4-01 behavior is verified at the API, PostgreSQL, and component boundaries,
 but the work item remains Implemented—unverified** because its exact initial

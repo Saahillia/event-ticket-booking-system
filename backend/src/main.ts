@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { AppModule } from './app.module.js';
 import { AppService } from './app.service.js';
 import { configureJsonBodyParser } from './http/json-body-parser.js';
+import { configureHttpSecurity } from './http/security-config.js';
 
 const envFilePath = fileURLToPath(new URL('../.env', import.meta.url));
 
@@ -19,6 +20,7 @@ async function bootstrap() {
   });
   app.set('trust proxy', false);
   configureJsonBodyParser(app);
+  configureHttpSecurity(app);
   const logger = new Logger('Bootstrap');
   const port = Number(process.env.PORT ?? 3000);
   app.setGlobalPrefix('api');
@@ -29,9 +31,6 @@ async function bootstrap() {
       transform: true,
     }),
   );
-  app.enableCors({
-    origin: process.env.WEB_ORIGIN ?? 'http://localhost:5173',
-  });
   await app.listen(port);
   logger.log('Backend is live and accepting HTTP requests.');
   logger.log(`API is listening on port ${port}`);

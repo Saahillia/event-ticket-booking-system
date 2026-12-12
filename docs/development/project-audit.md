@@ -2,16 +2,18 @@
 
 **Reviewed:** 2026-12-12
 **Scope:** The supplied assessment PDF and all non-generated, non-secret
-project files visible in the `feature/phase-5-frontend` checkout. The PDF is
+project files visible in the `feature/phase-6-ci` checkout, including the
+pushed Phase 5 base and current CI/security changes. The PDF is
 intentionally git-ignored; its durable requirements are summarized in
 [assessment traceability](../requirements/assessment-traceability.md).
 **Verification level:** Direct PDF text review and static inspection of the
 workspace, backend/frontend source, database schema/migration, requirements,
-architecture, security, implementation board, and Git worktree. Existing
-Phase 2–P4-01 evidence and current P5 frontend tests/lint/typecheck/build
-are recorded in the
-[implementation plan](implementation-plan.md). No coverage report, dependency
-vulnerability scan, penetration test, or complete browser journey was run.
+architecture, security, implementation board, and Git worktree. Phase 5
+frontend and P6-01 focused/broader evidence, plus P6-02 CI checks, are recorded
+in the [implementation plan](implementation-plan.md). No coverage report,
+penetration test, remote Actions run, or complete browser journey was run. The
+P6 dependency audit identified a high Prisma `effect` advisory; PostgreSQL
+integration could not run because the isolated service is unavailable.
 `pnpm peers check` identified an existing
 `@nestjs/jwt`/NestJS 12 peer-range mismatch that remains a pre-production item.
 
@@ -28,6 +30,13 @@ commit evidence is unavailable.
 Auth, event, and booking rate limits use single-process storage. The application
 is not complete or production-ready; the matrix below separates delivered
 behavior from remaining work.
+
+On the Phase 6 branch, the API now emits restrictive Helmet security headers
+and applies an exact-origin CORS policy, covered by focused HTTP tests. A CI
+workflow draft exists, but it is not remotely verified and its dependency audit
+currently fails on a high Prisma `effect` advisory; local PostgreSQL integration
+also remains blocked by the missing test service. Other P6 hardening and the
+P4-02 history/cancellation integration remain unfinished.
 
 ## PDF requirement status
 

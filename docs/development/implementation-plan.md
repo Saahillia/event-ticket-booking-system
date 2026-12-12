@@ -122,8 +122,8 @@ are not satisfied.
 | 2. Authentication, identity, and abuse controls | **Verified** | P2-01 PostgreSQL-backed authentication and P2-02 auth-route abuse controls are verified on `feature/phase-2-auth-abuse-controls`. P3-01/P3-02 event limits are verified; P4 policy and production multi-instance storage remain. |
 | 3. Events API and discovery | **Verified** | P3-01 administrator mutation API and standalone form components, and P3-02 public listing/search with the owner-reviewed discovery page, are verified on `feature/phase-3-events`. |
 | 4. Booking transaction and attendee booking | **Partial** | P4-01 booking behavior and historical PostgreSQL concurrency evidence exist, but its TDD chronology is unverified. P4-02 history/cancellation is unimplemented and API details remain open. |
-| 5. Frontend journeys and accessibility | **In progress** | P5-01 through P5-03 frontend routes and API wiring are Implemented—unverified on `feature/phase-5-frontend`; lint, typecheck, build, and 83 UI/API-client tests pass. P4-02 backend code remains in the separate Phase 4 worktree, so the attendee history route is not yet end-to-end in this branch. |
-| 6. Hardening, CI, and release readiness | **Partial documentation only** | Security baseline, audit, and AI/developer rules exist; application controls, CI, scans, and operational runbooks are not implemented. |
+| 5. Frontend journeys and accessibility | **Implemented—unverified** | P5-01 through P5-03 are committed on `feature/phase-5-frontend` (`a088374`), pushed to origin, and frontend lint/typecheck/build plus 84 tests pass. P4-02 backend code remains in the separate Phase 4 worktree; no combined history/cancellation API journey was verified, and TDD commit chronology is incomplete. |
+| 6. Hardening, CI, and release readiness | **In progress** | P6-02 has a workflow draft but remains Partial due a known high dependency advisory, unavailable local PostgreSQL service, and no remote Actions run. P6-01's security headers/exact-origin CORS slice is implemented and focused/broad HTTP verified on `feature/phase-6-ci`; other hardening controls and full booking/cancellation integration remain open. |
 | 7. Deployment and live operations | **Not started** | No deployment configuration, production environment, live URL, operational monitoring, or restore drill is documented. Deployment is optional in the assessment. |
 | 8. Assessment submission | **Not started** | No verified final screenshots, final test report, original prompt exports folder, or verified bundle is documented. |
 
@@ -1608,7 +1608,7 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
 
 ### P6-01 — Application security hardening
 
-- **Status:** Partial
+- **Status:** Partial on `feature/phase-6-ci`
 - **Outcome:** protect the shipped flows against common web/API risks.
 - **UI:** accessible security feedback, safe rendering, no leaked server
   internals or secrets.
@@ -1622,9 +1622,118 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
   unexplained before public exposure.
 - **Depends on:** all user-facing features; do incrementally, then release pass.
 
+#### Execution plan and rationale (2026-12-12; before P6-01 code changes)
+
+- **Selected first slice:** enforce API security response headers and exact
+  configured browser origin policy. This addresses the currently absent
+  security headers and verifies the existing single-origin CORS boundary.
+  Keep safe exception mapping, redacted request logging/IDs, endpoint timeout
+  policy, database role review, and full OWASP mapping as remaining P6-01 work;
+  this slice must not imply the broader card is complete.
+- **Acceptance:** (1) API responses include a restrictive API-appropriate
+  Content Security Policy and standard anti-sniffing/frame/referrer headers.
+  (2) CORS permits only the configured exact `WEB_ORIGIN`, denies wildcard or
+  malformed configuration, and does not enable credential cookies. (3) A
+  preflight from the configured SPA origin succeeds while an unrelated origin
+  receives no allow-origin grant. (4) Existing request-size limits, route
+  throttles, liveness/readiness behavior, authentication, and event/booking
+  contracts remain unchanged. (5) Focused HTTP tests prove the emitted headers
+  and origin behavior; broader checks run after Green.
+- **Dependencies/branch:** P2 auth and P3/P4-01 API routes are in this branch;
+  the P5 UI is committed on its parent. P4-02 history/cancellation routes are
+  absent from the branch, so this slice only verifies the current API boundary
+  and leaves those routes unverified. Continue on Phase 6 branch
+  `feature/phase-6-ci`.
+- **Affected layers/files:** backend bootstrap/security configuration,
+  security configuration tests and HTTP e2e tests; backend dependency and
+  lockfile only if the chosen header middleware is added; implementation plan
+  and security readiness audit. No frontend page, API DTO, database schema,
+  or product data is changed.
+- **Flow:** `WEB_ORIGIN` environment value -> runtime allowlist validation ->
+  Nest/Express bootstrap installs security header middleware and exact-origin
+  CORS -> browser/API HTTP response. Requests still pass existing bounded body
+  parsing, DTO validation, throttles, JWT/role guards, and application logic.
+- **Security review:** protected assets are access tokens, attendee accounts,
+  bookings, event inventory, and browser/API trust. Callers include browsers
+  from the approved SPA and arbitrary internet clients; trust boundaries are
+  CORS, Nest/Express, guards, and PostgreSQL. Risks include wildcard CORS,
+  malformed origin config silently widening access, MIME sniffing, framing,
+  and inline script execution. Use a single exact origin, reject wildcard and
+  path-bearing values, set a restrictive CSP for API responses, and do not
+  add cookie credentials. CORS is defense-in-depth, not authorization.
+- **UI/API/data:** no UI behavior or API payload/status change is planned.
+  The expected interaction is browser preflight allow/deny and consistent
+  response headers; data remains unchanged. Safe error mapping is explicitly
+  deferred to a later P6-01 slice and must not expose stack/database details.
+- **Alternatives/trade-offs:** a maintained security-header middleware is
+  preferred over hand-maintaining many headers, directive defaults, and
+  browser compatibility details. The dependency adds code to the API supply
+  chain, so review its version and lockfile and run the existing audit. A
+  same-origin reverse-proxy-only model would avoid CORS but is not the current
+  local/deployment API contract; no product contract change is needed.
+- **Verification:** first add focused negative/positive HTTP assertions for
+  CSP and CORS, run them to observe assertion failures against current
+  behavior, then implement the smallest bootstrap change and rerun. Refactor
+  only after Green; rerun the full HTTP/unit, typecheck/lint/build checks.
+  PostgreSQL behavior is unaffected and needs no new transaction claim.
+- **Failure/rollback:** invalid `WEB_ORIGIN` fails startup with a safe config
+  error rather than opening access. Rollback removes the security middleware,
+  config helper, tests, and dependency; no migration or persistent state is
+  involved. Ensure local default remains `http://localhost:5173`.
+- **Documentation:** record exact test command/name, genuine Red assertion,
+  Green result, and refactor verification below; update security readiness
+  status. Do not mark the full P6-01 card Verified from this initial slice.
+- **Decision source:** existing `WEB_ORIGIN` single-origin setting and the
+  security baseline; this quality control does not alter product behavior.
+
+#### P6-01 focused-slice evidence
+
+- **Red (2026-12-12):** added focused HTTP assertions before wiring the
+  bootstrap. `pnpm --filter backend exec vitest run --config
+  ./vitest.config.e2e.ts test/app.e2e-spec.ts -t 'security headers|configured
+  SPA origin'` failed behaviorally: `content-security-policy` was undefined,
+  and the preflight path returned 404 instead of a successful allowed preflight.
+  The unrestricted-origin assertion then exposed that passing a fixed CORS
+  origin string emits that header even for unrelated request origins; the
+  implementation now uses an exact-origin callback.
+- **Implementation:** added Helmet 9.0.0 (zero runtime dependencies), a
+  restrictive API CSP and anti-sniffing/framing/referrer headers, plus runtime
+  validation of `WEB_ORIGIN` as one exact HTTP(S) origin. CORS allows only the
+  matching request origin, disables cookies, permits the required
+  Authorization/Content-Type headers, and exposes `Retry-After`. The same
+  helper is called from production bootstrap and HTTP test setup.
+- **Green:** the focused HTTP test passed (2 selected tests); the config unit
+  test passed (6 tests: default, valid HTTPS, wildcard, malformed URL, path,
+  and credentials). One test assertion was corrected to expect the normal 404
+  from an unhandled disallowed preflight, while also asserting that no
+  allow-origin header is present. That is a response-contract correction, not
+  a production behavior failure.
+- **TDD limitation:** the initial route/header behavior has genuine Red-Green
+  evidence. The additional `WEB_ORIGIN` malformed/wildcard startup validation
+  assertions were added after the helper existed; do not claim a separate Red
+  for that sub-control. No test-only/implementation commit sequence exists.
+- **Refactor/broader verification:** after correcting the HTTP test's Nest
+  application type and formatting it, `pnpm lint`, `pnpm typecheck`,
+  `pnpm build`, `pnpm test` (10 backend files / 63 tests and 18 frontend
+  files / 84 tests), and the final authorized `pnpm test:e2e` (9 files / 51
+  tests) passed. Backend lint retains two pre-existing
+  `typescript(unbound-method)` warnings in `app.controller.spec.ts`.
+  Prettier checks for the security source/tests and CI workflow, plus
+  `git diff --check`, passed. `pnpm audit --prod --audit-level high` still
+  fails on the previously documented Prisma `effect@3.20.0` advisory.
+- **Control status:** exact-origin CORS and API response headers are
+  implemented and focused-HTTP verified. HSTS/TLS, production proxy trust,
+  exception redaction, structured request-ID logging, explicit timeouts,
+  database role review, P4-02 routes, and full OWASP mapping remain open.
+- **Files:** `backend/package.json`, `pnpm-lock.yaml`,
+  `backend/src/http/security-config.ts`,
+  `backend/src/http/security-config.spec.ts`, `backend/src/main.ts`,
+  `backend/test/app.e2e-spec.ts`, `docs/development/environment-configuration.md`,
+  learning notes, this plan, and the security readiness audit.
+
 ### P6-02 — CI, test strategy, and supply-chain checks
 
-- **Status:** Not started
+- **Status:** Partial on `feature/phase-6-ci`
 - **Outcome:** every branch receives repeatable automated quality feedback.
 - **UI:** CI status/checks visible on pull request; no product screen.
 - **API/data:** CI runs format/lint/typecheck/build/unit/API tests; isolated
@@ -1636,6 +1745,98 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
 - **Verification/done:** workflow passes on clean branch and fails for a
   deliberately failing check during workflow validation; concurrency tests run
   against PostgreSQL, not only mocks.
+
+#### Execution plan and rationale (2026-12-12; before workflow implementation)
+
+- **Selected slice:** P6-02 only. Add a pull-request/push GitHub Actions
+  workflow that installs the locked pnpm workspace, generates the Prisma
+  client, runs lint/typecheck/build and unit/API suites, and starts an isolated
+  PostgreSQL service for the guarded migration-backed integration suite. Do not
+  add deployment, release publishing, dependency upgrades, or unrelated
+  application hardening in this card.
+- **Acceptance:** (1) GitHub Actions runs for pull requests and pushes to
+  implementation branches. (2) It uses Node 24 and the repository-pinned pnpm
+  version with frozen lockfile installation. (3) CI runs backend/frontend
+  lint, typecheck, builds, unit/API tests, and PostgreSQL integration tests
+  after migration against a dedicated ephemeral database. (4) Workflow token
+  permissions are read-only, third-party actions are pinned to reviewed full
+  commit SHAs, and no repository secrets or production services are needed.
+  (5) CI configuration is syntax-checked locally and its constituent commands
+  are run locally where the environment permits; an actual GitHub run remains
+  unverified until the branch is pushed and Actions executes it.
+- **Dependencies/branch:** base is the pushed P5 commit `a088374`; P6-02 is
+  separable from P6-01 application hardening. P6-01 remains partial because
+  P4-02 history/cancellation has not been integrated and verified in the P5
+  checkout. Work is on `feature/phase-6-ci`.
+- **Affected layers/files:** `.github/workflows/ci.yml`, workspace scripts
+  only if an existing script cannot express a required check, and this plan's
+  verification/status notes. No UI/API/data/schema behavior is intended to
+  change. PostgreSQL is an ephemeral CI service container; migrations use the
+  test database connection only.
+- **Flow:** GitHub push/PR event -> read-only workflow token -> Node/pnpm
+  toolchain -> frozen workspace install and Prisma client generation ->
+  static checks and tests -> isolated PostgreSQL readiness -> guarded test
+  migration and DB-backed suite -> final status check. No artifact or secret
+  is published.
+- **Security review:** assets are source code, dependency integrity, and test
+  database data; callers are pull-request/push events, including contributions
+  that may be untrusted. Risks include workflow-token abuse, compromised
+  actions, dependency lifecycle scripts, accidental production DB access, and
+  leaked credentials in logs. Mitigate with read-only permissions, full-SHA
+  action pins, lockfile/frozen install, ephemeral throwaway DB credentials,
+  existing guarded test script, no secrets, and no privileged pull-request
+  triggers. PostgreSQL test data must remain isolated and disposable.
+- **Alternatives/trade-offs:** use a PostgreSQL service container because the
+  transaction and constraint suite must exercise a real PostgreSQL boundary;
+  mocks or SQLite are insufficient. Keep separate sequential CI steps for
+  readable failures rather than hiding checks in an opaque wrapper. Action
+  SHA pins improve reproducibility but require deliberate updates.
+- **Risks/rollback:** CI may expose existing environment-dependent failures
+  (including the P4-02 integration gap) and slower DB startup. No production
+  migration or data impact exists; removing the workflow is a straightforward
+  rollback. Do not mark P6-02 Verified until an actual GitHub run succeeds and
+  the deliberate-failure behavior is evidenced.
+- **Documentation:** update this card and current status with exact commands
+  and real results. Red-Green-Refactor does not apply to workflow wiring as
+  application behavior; validate the workflow itself and report the absent
+  remote-run evidence accurately.
+- **Source/review basis:** existing root/backend package scripts and guarded
+  `backend/scripts/test-postgres.mjs`; GitHub's security guidance recommends
+  explicit least-privilege token permissions and pinning actions to full SHAs,
+  while its PostgreSQL service guide documents health checks for service
+  startup. See [GitHub secure-use reference](https://docs.github.com/en/actions/reference/security/secure-use)
+  and [PostgreSQL service container guide](https://docs.github.com/en/actions/tutorials/use-containerized-services/create-postgresql-service-containers).
+
+#### P6-02 implementation and verification evidence (2026-12-12)
+
+- Added `.github/workflows/ci.yml`: Node 24 from `.nvmrc`, frozen pnpm 11.24.0
+  install, full-SHA pinned checkout/setup-node actions, read-only workflow
+  permissions, lint/typecheck/build, unit/UI/HTTP tests, a PostgreSQL 17
+  service, guarded migration-backed tests, and a high-severity dependency
+  audit. No GitHub Actions run has occurred yet.
+- Documentation-only/workflow configuration: application-behavior TDD is not
+  applicable. `pnpm --filter @event-booking/backend exec prettier --check
+  ../.github/workflows/ci.yml` and `git diff --check` passed.
+- `pnpm lint` passed with the two pre-existing
+  `typescript(unbound-method)` warnings in `backend/src/app.controller.spec.ts`;
+  `pnpm typecheck`, `pnpm build`, and `pnpm test` passed (backend 57 tests,
+  frontend 84 tests). `pnpm test:e2e` initially failed because sandbox socket
+  binding was denied (`listen EPERM`); the authorized rerun passed all 49 tests.
+- PostgreSQL check used the guarded test-only URL
+  `127.0.0.1:55432/event_booking_test`; migration did not run because no server
+  was listening (`P1001`). The temporary ignored `backend/.env.test` copied
+  from the placeholder template was removed afterward.
+- `pnpm audit --audit-level high` reported one low and one high advisory;
+  `pnpm audit --prod --audit-level high` reported the high advisory through
+  `@prisma/client > prisma > @prisma/config > effect@3.20.0` (GHSA-7589-6fvf-x4pw).
+  The advisory states versions through 3.22.0 are affected and 3.22.1 is
+  patched, while this `@prisma/config@7.10.1` declares an exact 3.20.0 pin.
+  Do not suppress the audit finding or apply an unreviewed override; track
+  remediation and verify Prisma compatibility before treating the gate as
+  green. The full dependency chain remains in P6-02/P6-01 security review.
+- **Result:** Partial, not Verified. The workflow syntax and constituent
+  non-DB checks pass locally; PostgreSQL cannot be exercised locally, the
+  advisory makes the audit step fail, and the remote workflow has not run.
 
 ### P6-03 — Accessibility, compatibility, and performance review
 

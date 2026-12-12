@@ -59,6 +59,10 @@ For attendee booking/history and administrator event journeys, read
 for the API flow, runtime response checks, authorization boundaries, and
 transaction-verification limits.
 
+For backend browser boundaries, see
+[Lesson 7: API security headers and exact-origin CORS](07-api-security-headers-and-cors.md)
+before changing security headers or allowed frontend origins.
+
 ### D. Connect design to implementation
 
 1. Layered architecture and dependency direction.

@@ -16,7 +16,7 @@ Do not put real passwords, signing keys, or production endpoints in `.env.exampl
 | `POSTGRES_PASSWORD` | Root `.env`: local PostgreSQL container password | Used by Compose; replace the local default with your own value |
 | `POSTGRES_DB` | Root `.env`: local PostgreSQL database name | Used by Compose; blank values fall back to local defaults |
 | `PORT` | `backend/.env`: backend HTTP port | Used now; defaults to `3000` |
-| `WEB_ORIGIN` | `backend/.env`: allowed browser origin for API CORS | Used now; defaults to `http://localhost:5173` |
+| `WEB_ORIGIN` | `backend/.env`: exact browser origin allowed by API CORS | Used now; defaults to `http://localhost:5173`. Configure one HTTP(S) origin with no path, wildcard, credentials, or trailing slash; invalid values fail startup. |
 | `DATABASE_URL` | `backend/.env`: Prisma connection string | Used by the Prisma/PostgreSQL boundary; P1-01 migration is present on the current feature branch and PostgreSQL integration tests use only the separately guarded test URL |
 | `JWT_SECRET` | `backend/.env`: HS256 signing key | Required when the auth module starts; must be at least 32 bytes. Generate a unique local value with `openssl rand -base64 48`; keep it out of source control |
 | `AUTH_REGISTER_RATE_LIMIT` | `backend/.env`: registration requests per IP | Defaults to `5`; must be a positive safe integer |
