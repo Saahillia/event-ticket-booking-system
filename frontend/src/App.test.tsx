@@ -45,6 +45,7 @@ function renderAt(path: string) {
 
 describe("App", () => {
   beforeEach(() => {
+    vi.useRealTimers();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(eventPage)));
   });
 
@@ -297,7 +298,7 @@ describe("App", () => {
           email: "attendee@example.com",
           role: "ATTENDEE",
         },
-        accessToken: tokenExpiringAt(Date.now() + 60 * 60_000),
+        accessToken: tokenExpiringAt(Date.now() + 60_000),
       }),
     );
     const user = userEvent.setup();

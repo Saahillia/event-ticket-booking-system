@@ -2794,11 +2794,33 @@ only for admins` failed because the route returned 404 instead of the expected
   assertion is Red evidence. Rerun the focused test and full frontend suite,
   then push and inspect a fresh CI run. Since this changes only a test fixture,
   no production behavior test or migration applies.
-- **Local Green evidence:**
-  `pnpm --filter @event-booking/frontend exec vitest run src/App.test.tsx -t
-  'registers through the API and keeps the issued session in memory'
-  --reporter=dot` passed (1 test); `pnpm test` passed backend 78/78 and
-  frontend 102/102. The remote workflow rerun remains pending.
+- **Local Green evidence:** focused registration test passed (1 test);
+  `pnpm test` passed backend 78/78 and frontend 102/102. Remote run
+  `48989943631` still failed registration and
+  logout assertions after the registration fixture was extended to one hour;
+  this disproves token expiry as a sufficient cause. The full `App.test.tsx`
+  passes locally 33/33, and code review found no route/API side effect that
+  clears the session. Root cause remains unproven.
+- **Next diagnostic plan (before test fixture correction):** make the app suite
+  reset to real timers in each `beforeEach`, retain the existing `fireEvent`
+  logout interaction, and restore the registration token to its original
+  60-second lifetime because extending it did not resolve CI. The experiment
+  with awaited `userEvent.click` failed the logout assertion locally; reverted
+  it. Rerun the 33-test file and full frontend suite. This tests timer
+  isolation without changing application behavior.
+  The run log explicitly shows the active attendee session still rendered
+  after `fireEvent.click`; the registration failure's current assertion does
+  not capture the rendered route/error, so keep that uncertainty open until a
+  fresh remote run confirms or rejects the diagnostic. This remains a
+  hypothesis, not an established cause.
+- **Revised result:** the one-hour expiry was reverted after run
+  `48989943631` failed with it; awaited `userEvent.click` was reverted after
+  its focused logout test failed locally. The actual retained test-harness
+  change is `vi.useRealTimers()` in `App.test.tsx` `beforeEach`.
+- **Local Green verification:**
+  `pnpm --filter @event-booking/frontend exec vitest run src/App.test.tsx --reporter=dot`
+  passed 33/33; `pnpm test` passed backend 78/78 and frontend 102/102. The
+  timer-isolation hypothesis awaits remote CI evidence.
 
 #### Initial P6-02 implementation and verification evidence (2026-12-12; superseded by the latest verification below)
 
