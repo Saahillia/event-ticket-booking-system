@@ -110,7 +110,7 @@ routes with the bounded contracts recorded above and in the domain LLD.
 
 ### Current phase status snapshot
 
-Snapshot date: **2026-12-11**. Work-item statuses are based on inspectable
+Snapshot date: **2026-12-12**. Work-item statuses are based on inspectable
 implementation and the test evidence cited in each card. “Partial” means
 foundation or documentation exists but the phase's product acceptance criteria
 are not satisfied.
@@ -118,11 +118,11 @@ are not satisfied.
 | Phase | Current status | Evidence / remaining work |
 |---|---|---|
 | 0. Product, repository, and design readiness | **Partial** | Assessment/scope/HLD/security docs, Domain LLD/API specs, and workspace exist. P0-02 clean-checkout setup has not been verified from a fresh clone, and P0-04 licensing/visibility remains blocked. |
-| 1. Persistence and test foundation | **Verified on P1 and integrated on P2** | The original P1 worktree remains intact. Its migration and guarded test harness were copied into the P2 branch; the clean test database migration and seven persistence/readiness tests pass there. |
+| 1. Persistence and test foundation | **Verified** | P1 migration and guarded test harness are committed on `main` and in the P4/P5 branch ancestry. The former `/tmp` P1 worktree path is absent. |
 | 2. Authentication, identity, and abuse controls | **Verified** | P2-01 PostgreSQL-backed authentication and P2-02 auth-route abuse controls are verified on `feature/phase-2-auth-abuse-controls`. P3-01/P3-02 event limits are verified; P4 policy and production multi-instance storage remain. |
 | 3. Events API and discovery | **Verified** | P3-01 administrator mutation API and standalone form components, and P3-02 public listing/search with the owner-reviewed discovery page, are verified on `feature/phase-3-events`. |
-| 4. Booking transaction and attendee booking | **Not started** | No booking routes, transaction, price snapshot, owner cancellation, or concurrency evidence. |
-| 5. Frontend journeys and accessibility | **Partial** | P3-02 delivers an API-backed discovery/search page with UI tests; routed auth/admin journeys and booking flows remain. |
+| 4. Booking transaction and attendee booking | **Partial** | P4-01 booking behavior and historical PostgreSQL concurrency evidence exist, but its TDD chronology is unverified. P4-02 history/cancellation is unimplemented and API details remain open. |
+| 5. Frontend journeys and accessibility | **In progress** | P5-01 through P5-03 frontend routes and API wiring are Implemented—unverified on `feature/phase-5-frontend`; lint, typecheck, build, and 83 UI/API-client tests pass. P4-02 backend code remains in the separate Phase 4 worktree, so the attendee history route is not yet end-to-end in this branch. |
 | 6. Hardening, CI, and release readiness | **Partial documentation only** | Security baseline, audit, and AI/developer rules exist; application controls, CI, scans, and operational runbooks are not implemented. |
 | 7. Deployment and live operations | **Not started** | No deployment configuration, production environment, live URL, operational monitoring, or restore drill is documented. Deployment is optional in the assessment. |
 | 8. Assessment submission | **Not started** | No verified final screenshots, final test report, original prompt exports folder, or verified bundle is documented. |
@@ -289,9 +289,8 @@ AI-assisted commit has the required truthful co-author trailer; bundle passes
 
 ## 5. Jira-style work-item register
 
-Each card owns one reviewable feature/change and one branch. Derive a unique
-branch name from its ID, for example `feature/p1-01-prisma-persistence` or
-`docs/p0-03-api-design`; no two cards share a feature branch. The status shown
+Each phase owns one feature branch; implement that phase's cards serially on
+the same branch, then create a new branch for the next phase. The status shown
 is the current evidence-based status; update it as work progresses. Every UI
 action described below must be wired to real navigation or API behavior. No
 decorative control may imply a successful action that does not happen. Fake
@@ -1241,7 +1240,7 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
 
 ### P5-01 — Frontend routing, API client, and session integration
 
-- **Status:** Partial
+- **Status:** Implemented—unverified on `feature/phase-5-frontend`
 - **Outcome:** real pages communicate with the REST API through one typed,
   testable boundary.
 - **UI:** route-level pages, shared header/navigation, page titles, responsive
@@ -1255,9 +1254,160 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
   validation, network failure and 429; route smoke test verifies links resolve.
 - **Depends on:** P2-01 and API contract decisions.
 
+#### Execution plan and rationale (2026-12-12; before implementation)
+
+- **Selected scope:** P5-01 only. P5-02 attendee journeys and P5-03 admin
+  journeys remain separate serial cards on this P5 branch. P5-02 is dependent
+  on P4-02's unfinished booking-history/cancellation contracts and behavior;
+  this card will not mock or invent those endpoints.
+- **Evidence and decisions:** Existing `App.tsx` mounts only the working event
+  discovery page. Registration/login components are callback-driven and are
+  not connected to the API. `AuthController` returns `{ user: { id, email,
+  role }, accessToken }` for registration/login. ADR-002 already selects an
+  in-memory bearer token, no refresh token, and reauthentication after reload.
+  This slice will implement that accepted decision, not change it.
+- **Acceptance criteria:** (1) `/` and `/events` render live public event
+  discovery; `/login` and `/register` render the existing accessible forms.
+  (2) Form submissions call real auth APIs through a typed client with
+  runtime-validated response shapes; no fake success or hardcoded user.
+  (3) Valid auth stores token/user only in React memory and exposes the token
+  to API calls; reload loses the session; logout clears it. (4) Errors,
+  pending state, invalid response, 401/409, network errors, and 429 remain
+  visible and recoverable; passwords/tokens are never put in URLs, persistent
+  browser storage, logs, or telemetry. (5) Navigation links resolve; unknown
+  routes show a real not-found page with a working return link. (6) Direct
+  protected-data/API access remains governed by backend guards; client role
+  state is presentation only.
+- **Scope/exclusions:** No booking history/cancel UI or API, booking submit
+  flow, admin management journey, refresh tokens, persistent browser storage,
+  cookie auth, route-level authorization as a security boundary, or API schema
+  changes. Those belong to P4-02/P5-02/P5-03 or later approved decisions.
+- **UI states/interactions:** Public discovery remains the existing home page.
+  Sign-in and registration reuse current forms and link to each other. During
+  submit, controls are disabled and progress labels are shown; safe API/network
+  errors render in the existing alert region; successful auth navigates to the
+  discovery route. Header exposes Sign in/Register when anonymous and the
+  in-memory user's email plus Sign out when authenticated. Keyboard navigation,
+  labels, focus visibility, and narrow layouts remain required.
+- **API/data contract:** `POST /api/auth/register` and `/api/auth/login` accept
+  the existing allowlisted `{email,password}` request. Validate the returned
+  allowlisted user ID/email/role and non-empty access token at runtime. Map
+  server message arrays/strings to safe client errors, with status preserved
+  for UI decisions. The event API remains public and does not receive a token;
+  the authenticated booking client will receive the in-memory bearer token in
+  its later P5-02 caller.
+- **Architecture/data flow:** Route tree -> page/form -> typed auth API client
+  -> same-origin `/api` endpoint -> Nest auth DTO/service; validated response
+  -> in-memory SessionProvider/context -> auth-aware shared navigation.
+  Never connect the browser to PostgreSQL. Use React Router for history,
+  direct-link, and not-found behavior instead of hand-rolling `pushState` and
+  back/forward handling; add only the required runtime dependency.
+- **Security/privacy review:** Assets are account credentials and the bearer
+  access token; callers are anonymous registrants/sign-ins; trust boundary is
+  browser to API. Threats include credential exposure, token persistence,
+  XSS misuse, role spoofing, response-shape confusion, and auth endpoint abuse.
+  Preserve HTTPS deployment expectation, backend DTO/rate-limit/role controls,
+  React escaping, allowlisted runtime parsing, no storage or credential logs,
+  no client-side authorization claims, and explicit logout/expiry handling.
+  Cookies/CSRF are not applicable to the accepted bearer-only design. In-memory
+  storage reduces persistence exposure but cannot prevent active same-origin
+  XSS; CSP/security headers remain P6 work.
+- **Test-first sequence:** Add focused failing tests before implementation for
+  route resolution, API request/response validation, session-only memory
+  lifecycle (including reload), sign-in/register success, safe errors and
+  navigation, logout, and access-aware navigation. Run each focused test and
+  capture genuine behavioral Red output, then implement the minimum slice,
+  capture Green, refactor and rerun focused tests. Run full frontend tests,
+  lint, typecheck, build, accessibility-relevant assertions, and `git diff
+  --check`. Record exact commands/test names/results below after execution.
+- **Affected files/layers:** `frontend/src/App.tsx`, route/page and shared
+  navigation components, auth API/client, session provider/context, existing
+  auth form props only as needed, associated frontend tests,
+  `frontend/package.json` and lockfile for React Router, README run/feature
+  description, HLD/LLD route and data-flow diagrams, the P5 learning note,
+  security readiness audit, and this card/current status. No backend, schema,
+  migration, or secret changes expected.
+- **Alternatives/trade-offs:** Native History API avoids a dependency but would
+  duplicate routing, focus, nested-route, and back/forward behavior. React
+  Router adds a maintained dependency and clearer route boundaries; review its
+  package scripts/version and pin via the workspace lockfile. In-memory token
+  means reload requires login, as accepted by ADR-002; persistent convenience
+  is intentionally not selected due to increased token exposure.
+- **Risks/rollback:** Auth API same-origin dev proxy must remain aligned with
+  deployment base URL. Avoid accidental API calls during route tests with
+  deterministic mocks. Rollback is limited to additive frontend routing/client
+  files and dependency/lockfile; no data migration or backend contract change.
+- **Dependencies/branch:** P2-01 auth APIs and forms, P3-02 discovery, and
+  accepted ADR-002 token policy are present. New phase branch
+  `feature/phase-5-frontend` is based on `feature/phase-4-bookings` at
+  `1baa08f`; P5 cards will be executed serially here.
+- **Decision links:** [ADR-002 Decision 2](../decisions/ADR-002-product-and-domain-decisions.md)
+  and [security baseline](../security/security-baseline.md).
+
+#### Implementation and verification evidence
+
+- **Route/auth journey Red (2026-12-12):** Added direct-route, registration,
+  login, response-validation, error, logout, and non-persistence assertions
+  before changing production behavior. Command (the extra `--` caused Vitest
+  to run the full frontend suite, which also exposed the focused missing-page
+  assertion failures):
+  `pnpm --dir frontend test -- src/App.test.tsx -t 'renders the sign-in page|renders the registration page|working not-found route|registers through the API|signs in using the API|keeps the user signed out' --reporter=dot`.
+  Result: 8 new P5 tests failed and the other 46 frontend tests passed. The genuine
+  behavior failure was `renders the sign-in page when its route is opened
+  directly`: expected heading `Welcome back` was absent because every URL
+  still rendered `EventDiscoveryPage`; auth journey tests likewise could not
+  find the email field on `/login`. Vitest loaded and ran the tests normally;
+  this was not a compile, missing dependency, or environment failure.
+- **Initial Green (2026-12-12):** Implemented the route tree, shared navigation,
+  register/login API calls, in-memory session, safe response checks, logout,
+  and unknown-route page. `pnpm --dir frontend test -- src/App.test.tsx
+  --reporter=dot` passed (12 files, 54 tests; the extra `--` meant Vitest ran
+  the full suite). One initial run exposed an
+  ambiguous test query because Sign in appears in both the header and form;
+  narrowed the assertion to the form link and reran the focused App tests
+  successfully. This is a test assertion correction, not a product behavior
+  change. Session expiry handling is still part of the acceptance criteria and
+  will receive its own test-first Red/Green cycle before calling this slice done.
+- **Session expiry Red (2026-12-12):** Added a focused test using a synthetic
+  JWT-shaped token expiring one second after receipt.
+  `pnpm --dir frontend exec vitest run src/App.test.tsx -t 'clears the in-memory session when its access token expires' --reporter=dot`
+  ran one selected test (18 skipped) but the fixture expired while the user
+  was still entering credentials. The test did not establish a behavioral Red
+  for an already-authenticated session and is not counted as Red evidence.
+  The fake-timer attempt did not produce a result and is also not counted.
+- **Allowlist response Red (2026-12-12):** Added
+  `src/auth/auth.api.test.ts` before changing the response mapping. Command:
+  `pnpm --dir frontend exec vitest run src/auth/auth.api.test.ts --reporter=dot`.
+  The one selected test failed because the returned session retained unexpected
+  `user.passwordHash` and `internalSessionId` fields. This was an assertion
+  failure against a valid API response containing extra fields.
+- **Allowlist response Green and refactor (2026-12-12):** The auth client now
+  constructs a fresh session from only `user.id`, `user.email`, `user.role`,
+  `accessToken`, and parsed `expiresAt`. The same focused command passed (1
+  test). The session hook/context was separated from the provider component,
+  the error status is an explicit property, and expiration timers clamp to a
+  zero delay for already-expired values. Reverification passed the full
+  frontend suite (14 files, 60 tests), lint, typecheck, build, and
+  `git diff --check`.
+- **Additional focused coverage:**
+  `pnpm --dir frontend exec vitest run src/App.test.tsx src/auth --reporter=dot`
+  passed (5 files, 33 tests), covering direct routes, sign-in/registration,
+  logout, in-memory reload behavior, token expiration, malformed response,
+  HTTP errors including 401/403/409/429, and network failure. The standalone
+  expiration behavior test verifies `SessionProvider` with controlled timers;
+  it was added after the session implementation existed and does not establish
+  a Red-Green sequence for expiry. Existing route/auth test behavior also has
+  no separate test-only/implementation commit history. Preserve the status as
+  Implemented—unverified; do not claim complete assessment TDD evidence.
+- **Final check commands (2026-12-12):** `pnpm --dir frontend test` passed
+  (14 files, 60 tests); `pnpm --dir frontend lint` passed with no warnings;
+  `pnpm --dir frontend typecheck` passed; `pnpm --dir frontend build` passed;
+  `git diff --check` passed. No coverage command, live API/browser journey,
+  dependency scan, or deployment check was run.
+
 ### P5-02 — Attendee user journeys
 
-- **Status:** Not started
+- **Status:** Implemented—unverified on `feature/phase-5-frontend`
 - **Outcome:** attendee can register/sign in, discover events, book tickets,
   view history, and cancel eligible bookings end-to-end.
 - **UI:** polished event listing, search/filter state, auth forms, booking
@@ -1270,9 +1420,100 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
   including sold out, conflict, error recovery and cancel flow.
 - **Depends on:** P2-01, P3-02, P4-01, P4-02.
 
+#### Recorded execution plan (2026-12-12; before P5-02 implementation)
+
+- **Scope:** connect attendee event discovery and booking to the in-memory
+  session; add attendee booking history and cancellation pages/actions. Do not
+  change API/schema, payment behavior, or event discovery semantics.
+- **Acceptance:** (1) anonymous users can discover events but see no booking
+  action/data; sign-in links to `/login`. (2) attendees can submit a bounded
+  ticket quantity to the existing booking API, see the server receipt, and see
+  a useful safe error on conflicts/network failures. (3) `/my-bookings` fetches
+  only while a session exists and uses `Authorization: Bearer <token>`; loading,
+  empty, error/retry, confirmed, and cancelled states are accessible. (4) cancel
+  requires explicit confirmation, disables while pending, shows API errors, and
+  refreshes history after success. (5) session expiry/logout removes booking
+  data and no token/booking is stored in browser storage. (6) navigation and
+  keyboard interaction work at narrow and wide layouts.
+- **API/data contract:** reuse `POST /api/events/:id/book` and P4-02's recorded
+  `GET /api/bookings/me?page=&limit=` and
+  `POST /api/bookings/:id/cancel`. Booking history is `{data,meta}` with the
+  explicitly documented fields and decimal strings. Do not pass owner IDs;
+  caller identity is the session token. Cancellation response is displayed
+  only after success, then history is re-fetched from the server.
+- **Architecture/data flow:** route/page -> API client validates JSON shape and
+  maps HTTP errors -> bearer token from SessionContext -> Nest endpoints; all
+  persistent state remains in PostgreSQL. The page aborts stale requests and
+  clears state when the user/session changes. The server remains authoritative
+  for inventory, ownership, and cancellation eligibility.
+- **Security review:** assets are access token, booking history, and inventory;
+  callers are anonymous/attendee browsers. Threats include IDOR, stale data
+  crossing sessions, malicious/invalid response fields, expired token, unsafe
+  action retries, XSS, and credential leakage. Mitigate with role-aware UI as
+  usability only, no caller-supplied owner ID, token-only authenticated
+  requests, explicit allowlisted parsing, React escaping, no storage/logging,
+  abort cleanup, safe errors, confirmation, and backend authorization/limits.
+- **Tests:** test-first API parsing/error behavior and route journeys for
+  booking, session gating, history loading/empty/error, cancellation confirm,
+  success refresh, and logout/expiry clearing. Run frontend suite, lint,
+  typecheck, build, and diff check. Mocked UI tests prove rendering/wiring only;
+  they do not prove API ownership or PostgreSQL transactions. Live API/browser
+  integration requires the isolated test DB, currently unavailable.
+- **Affected layers:** frontend bookings API, discovery card action, history
+  page, routes/navigation, page tests, README, HLD/LLD route diagram, learning
+  note, implementation-plan/status/audits. No migration or dependency is
+  planned.
+- **Alternatives/trade-offs:** use the existing booking form instead of
+  duplicating input/price validation; simple paginated list instead of fetching
+  all history; browser confirmation before cancellation is lightweight and
+  native-accessible, with a server refresh after success. Client hiding is not
+  treated as authorization.
+- **Failure/rollback:** API errors leave server-derived state intact and permit
+  retry; aborted page requests do not update unmounted components. Rollback is
+  additive frontend code and does not transform data.
+- **Dependencies/branch:** P5-01 is implemented—unverified on
+  `feature/phase-5-frontend`; P4-01 booking contract is present. P4-02 endpoint
+  implementation is isolated on the Phase 4 worktree, so this slice targets
+  its recorded contract; end-to-end integration remains blocked until backend
+  work is carried onto the same phase branch.
+- **Decision links:** [P4-02 API contract](../architecture/domain-low-level-design.md#43-bookings-endpoints),
+  [ADR-002 session policy](../decisions/ADR-002-product-and-domain-decisions.md),
+  and [security baseline](../security/security-baseline.md).
+
+#### Implementation and verification evidence
+
+- **Route/session Red (2026-12-12):** Added tests for a private booking-history
+  URL redirecting anonymous users to sign-in and anonymous event cards linking
+  to sign-in before reservation. Command:
+  `pnpm --dir frontend exec vitest run src/App.test.tsx -t 'requires sign-in before showing private booking history|offers anonymous visitors a sign-in path to reserve tickets' --reporter=dot`.
+  Result: both selected tests failed behaviorally: `/my-bookings` rendered the
+  not-found page and event cards had no booking sign-in action.
+- **Allowlist Red (2026-12-12):** Added the booking-history API client test
+  before adding the DTO mapping. Command:
+  `pnpm --dir frontend exec vitest run src/bookings/booking-history.api.test.ts --reporter=dot`.
+  Result: 1 failed, 2 passed. The response included unexpected `userId`,
+  `passwordHash`, `internalRequestId`, and `meta.internal` fields in the client
+  result. This was a valid-response assertion failure, not a setup failure.
+- **Green/refactor:** The routes, session gate, anonymous CTA, existing booking
+  form wiring, booking API, history page, strict response parsing/allowlisting,
+  cancellation confirmation and refresh were implemented. API/page tests passed
+  (2 files, 9 tests), and the complete frontend suite passed (16 files, 71
+  tests) before a further started-event visibility test was added. After that
+  test and final cleanup, `pnpm --dir frontend lint`,
+  `pnpm --dir frontend typecheck`, `pnpm --dir frontend build`, and
+  `pnpm --dir frontend test` passed (16 files, 72 tests). `git diff --check`
+  passed. No coverage report was generated.
+- **Boundary/security limitations:** This branch has the frontend contract and
+  mocks only; the P4-02 backend implementation is in the separate Phase 4
+  worktree. The isolated PostgreSQL service is unavailable. Therefore this is
+  not a verified live attendee journey and does not establish ownership or
+  transaction behavior. No frontend test can prove those server controls.
+  There is no P5-02 test-only/implementation commit sequence; keep the status
+  Implemented—unverified.
+
 ### P5-03 — Administrator user journeys
 
-- **Status:** Not started
+- **Status:** Implemented—unverified on `feature/phase-5-frontend`
 - **Outcome:** authorized admin manages event lifecycle and inventory without
   weakening API authorization.
 - **UI:** admin navigation only for admin session; event list/create/edit/add
@@ -1285,6 +1526,85 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
 - **Verification/done:** browser admin journey plus API wrong-role tests; no
   fake admin mode or hard-coded privileged account.
 - **Depends on:** P2-01 and P3-01.
+
+#### Recorded execution plan (2026-12-12; before P5-03 implementation)
+
+- **Scope:** add an admin-only routed event management page using the existing
+  event forms and mutation API contracts. Manage active upcoming events shown
+  by `GET /api/events`; support create, edit, add inventory, archive, safe
+  refresh, and loading/empty/error states. Do not add an admin-wide list or
+  expose archived/past events because P3-01 explicitly deferred that API; no
+  new backend endpoint, schema, role, or admin credential is added.
+- **Acceptance:** (1) only an authenticated ADMIN gets the admin navigation and
+  management page; anonymous/attendee access redirects away and makes no
+  mutation request. (2) admin can create and edit with existing validated
+  forms, add positive bounded inventory, and archive only after explicit
+  confirmation. (3) every write includes the in-memory bearer token and uses
+  the existing REST method/path/body. (4) show safe errors and refresh the
+  server list after success; no optimistic success or client-owned event
+  state. (5) handle 401 by clearing session, 403 with access-denied state, and
+  409 validation conflict without losing entered form data where feasible.
+- **API/data contract:** use public paginated `GET /api/events`, protected
+  `POST /api/events`, `PUT /api/events/:id`, `POST /api/events/:id/add-seats`
+  with `{seats}`, and `DELETE /api/events/:id` archive semantics. Map form
+  callbacks to `CreateEventFormData`/`EventFormFields`; authorization always
+  comes from backend guards, not the route.
+- **Architecture/data flow:** page -> typed event management API -> Bearer JWT
+  from SessionContext -> Nest EventsController/DTO/EventsService -> PostgreSQL;
+  on success, re-read events. Existing event form components remain reusable
+  and own input validation; the page owns orchestration and server state.
+- **Security review:** assets are administrator capability and event/inventory
+  data; callers are anonymous/attendee/admin browsers. Risks include client
+  role spoofing, leaked token, unauthorized direct route, malformed mutation
+  payload, duplicate retries, stale counts, accidental archive, and unsafe
+  errors. Mitigate with session role gate only for navigation/usability,
+  no token persistence/logging, allowlisted API mapping, backend guard/DTO/rate
+  limit as actual controls, server refresh after mutations, explicit archive
+  confirmation, and React text escaping. Treat 401 as session end and 403 as
+  denied; don't retry mutations automatically.
+- **Verification:** add failing route authorization and request-shape tests
+  before implementation; test each mutation, refresh, confirmation, and 401/
+  403/409 failures with deterministic frontend tests. Run all frontend tests,
+  lint, typecheck, build, and diff check. Existing P3-01 HTTP tests establish
+  backend role enforcement; frontend mocks do not.
+- **Trade-offs/alternatives:** reuse public upcoming list instead of adding an
+  admin list endpoint; this means past and archived events are not editable in
+  this UI. Reuse standalone forms instead of duplicating validation. Keep
+  admin route guard simple and server-authored; do not invent a client-only
+  admin mode or recovery path.
+- **Failure/rollback:** mutation errors retain displayed data and report safe
+  server messages; successful writes re-fetch. Rollback is additive frontend
+  code with no persistence migration.
+- **Dependencies/branch:** P2-01 auth, P3-01 protected mutation API/forms, and
+  P5-01 session are present. P5-02 was completed serially on this Phase 5
+  branch before starting this card.
+- **Decision links:** [P3-01 event API contract](../architecture/domain-low-level-design.md#42-event-endpoints),
+  [ADR-002 admin provisioning](../decisions/ADR-002-product-and-domain-decisions.md),
+  and [security baseline](../security/security-baseline.md).
+
+#### Implementation and verification evidence
+
+- **Route authorization Red (2026-12-12):** Added a direct `/admin/events`
+  test requiring anonymous callers to be redirected to sign-in before the
+  route existed. Command:
+  `pnpm --dir frontend exec vitest run src/App.test.tsx -t 'requires an admin session before showing event management' --reporter=dot`.
+  Result: expected the sign-in heading but got the not-found page, a behavioral
+  failure.
+- **Implementation:** Added role-aware admin navigation and route, reused
+  `EventForm`, `AddSeatsForm`, and `ArchiveEventControl`, and added the typed
+  mutation client for create/update/add-seats/archive. Every success re-fetches
+  public upcoming events; 401 ends the session; 403/conflict messages remain
+  visible; archive requires confirmation. The list is paginated at 50/page.
+- **Focused verification (2026-12-12):**
+  `pnpm --dir frontend exec vitest run src/events/event-management.api.test.ts src/events/AdminEventsPage.test.tsx src/App.test.tsx --reporter=dot` passed 3 files / 33 tests. Final `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck`, `pnpm --dir frontend build`, `pnpm --dir frontend test` (18 files, 84 tests), and `git diff --check` all passed after the final edits.
+- **Limitations/TDD evidence:** API/page regression assertions were added after
+  the initial route Red and implementation; no test-only/implementation commit
+  chronology exists. Mutations are mocked at the browser boundary. Backend
+  role enforcement is covered by existing P3-01 evidence, but no live admin
+  browser/API or PostgreSQL flow was run in this card. Keep the card
+  Implemented—unverified until final checks are repeated and phase integration
+  evidence is available. The list intentionally excludes archived/past events;
+  an admin-wide endpoint remains deferred.
 
 ### P6-01 — Application security hardening
 

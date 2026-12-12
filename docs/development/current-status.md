@@ -1,17 +1,34 @@
 # Current project status
 
-**Updated:** 2026-12-11
+**Updated:** 2026-12-12
 
 This file records verified progress and separates working foundation from
 planned functionality. It contains no local environment values or credentials.
 
 ## Current phase
 
+**P5 is in progress on `feature/phase-5-frontend`.** P5-01 routing, auth API,
+and in-memory session behavior is implemented in the current uncommitted
+worktree and marked Implemented—unverified because session-expiry Red evidence
+and test/implementation commit chronology are incomplete. The branch starts at
+P4 commit `1baa08f`; see the P5-01 card for exact checks and the evidence gap.
+The owner-selected in-memory token policy in ADR-002 remains the contract.
+
+P5-02 now connects attendee event cards to booking, adds `/my-bookings`, and
+implements loading, empty, retry, cancellation confirmation, and server refresh
+states. P5-03 adds `/admin/events` with create/edit/add-seats/archive flows and
+role-aware navigation. Frontend lint, typecheck, build, and 84 tests pass. Both
+cards remain Implemented—unverified because the work is uncommitted and the
+assessment's test-only/implementation history cannot be inspected. P4-02
+backend routes are in a separate Phase 4 worktree, not in the P5 branch base;
+therefore P5 booking history is not yet a working combined API journey.
+
 **P4-01 behavior is verified at the API, PostgreSQL, and component boundaries,
 but the work item remains Implemented—unverified** because its exact initial
 Red evidence and assessment-required test/implementation commit sequence are
-not inspectable. It is on local branch `feature/phase-4-bookings`, created from
-verified P3 commit `e735cf5`. Phase 2, P3-01, and P3-02 are verified on
+not inspectable. It is on pushed branch `feature/phase-4-bookings` at commit
+`1baa08f`, created from verified P3 commit `e735cf5`. Phase 2, P3-01, and
+P3-02 are verified on
 `feature/phase-3-events`. P3-01 delivers protected event mutation APIs and
 tested standalone form components. P3-02 owner decisions select AND-combined
 filters, case-insensitive partial name/venue matching, exact category,
@@ -25,19 +42,30 @@ accessible collapsed-by-default Filters control.
 P4-01 adds an attendee-only booking API with atomic PostgreSQL inventory
 decrement, booking-time price snapshot, a dedicated write limit, and reusable
 frontend booking components. API behavior and PostgreSQL concurrency,
-rollback, and price-snapshot behavior are verified. The booking form remains
-unmounted until P5 supplies session and route wiring. P4-02 is blocked before
-planning/implementation until its booking-history pagination and wrong-owner
-error-response contracts are chosen. The P4 branch is local and not yet
-pushed. This does not make the application production-ready: the limiter is
-single-process in-memory, and complete browser journeys remain unimplemented.
+rollback, and price-snapshot behavior are verified. The P4-02 API contract is
+now selected: bounded newest-first pages and the same generic 404 for missing
+and non-owned booking IDs. Its backend implementation is in the isolated Phase
+4 worktree; HTTP tests pass there, but PostgreSQL transaction checks are blocked
+because `127.0.0.1:55432` is unavailable. This does not make the application
+production-ready: the limiter is single-process in-memory and combined browser
+journeys remain unverified.
+
+P5-01 adds `/`, `/events`, `/login`, `/register`, and a not-found route;
+registration/login call the real auth endpoints through a runtime-checked
+client. The access token and user stay in React memory, expire with the token,
+and are cleared on sign-out or reload. The client copies only allowlisted
+response fields into session state. This is not a full browser journey against
+a live backend. P5-02 and P5-03 are implemented as separate serial cards.
+P5-02 calls the recorded P4-02 contract, but that backend route is not
+integrated into this branch; a live attendee history journey cannot run until
+those backend changes are carried forward.
 
 See the [assessment and repository audit](project-audit.md) for a
 requirement-by-requirement point-in-time implementation status and prioritized
 gaps. The [end-to-end implementation plan](implementation-plan.md) records
-phase branch policy, P3-01 verification, the P3-02 execution plan and
-approved contracts, P4-01 planning and verification evidence, and P4-02's
-blocking decisions.
+phase branch policy, P3-01 verification, P3-02 decisions, P4-01 planning and
+verification evidence, P4-02 contract and boundary evidence, and P5-01 through
+P5-03 implementation and verification evidence.
 
 ## Verified and established
 
@@ -46,7 +74,8 @@ blocking decisions.
   Express adapter.
 - Separate top-level `backend/` and `frontend/` applications exist in one
   monorepo. The API exposes process liveness and database readiness routes;
-  the web app now includes the P3-02 API-backed event discovery/search page.
+  the SPA includes P3-02 API-backed event discovery and the P5-01 auth/session
+  routes described above.
 - Root and backend environment templates are separated and local `.env` files
   are Git-ignored. No credential values belong in this document.
 - Docker Compose can provide a local PostgreSQL service.
@@ -74,11 +103,11 @@ blocking decisions.
 - Auth registration/login persistence is verified against PostgreSQL with
   Argon2id hashes, normalized unique email, safe DTOs, and token issuance.
   The admin seed is implemented but has not been run.
-- Public event listing/search is verified in P3-02; P4-01 booking planning is
-  complete and its API/form components are verified. Booking history and
-  cancellation remain blocked as P4-02; routed SPA/session integration remains
-  assigned to P5. Shared production rate-limit storage and deployment controls
-  are not complete.
+- Public event listing/search is verified in P3-02; P4-01 booking API/form
+  components are verified. P5-02 attendee and P5-03 admin frontend journeys
+  are implemented—unverified in this worktree. P4-02 history/cancellation
+  remains unintegrated from its Phase 4 worktree. Shared production rate-limit
+  storage and deployment controls are not complete.
 - P3-02 checkpoint checks passed: backend unit/module tests (51), mocked HTTP
   tests (40), frontend tests (33), and PostgreSQL integration tests (17).
   Backend/frontend typechecks and builds passed; frontend lint passed and
@@ -96,10 +125,17 @@ blocking decisions.
   PostgreSQL integration tests (20), and frontend tests (46). Backend and
   frontend typechecks/builds passed; both linters passed, with two pre-existing
   backend `unbound-method` warnings in `app.controller.spec.ts`.
-- No database schema migration was added for P4-01. Its form is not mounted in
-  the SPA and no full browser booking journey was run; P5 owns session/routing
-  integration. Shared rate-limit storage, production controls, and P4-02
-  history/cancellation remain incomplete.
+- P5 frontend verification passed: `pnpm --dir frontend lint`,
+  `pnpm --dir frontend typecheck`, `pnpm --dir frontend build`,
+  `pnpm --dir frontend test` (18 files, 84 tests), and `git diff --check`.
+  This verifies mocked frontend behavior, not a live browser-to-API flow. P5
+  cards remain Implemented—unverified because the assessment-required
+  test-only/implementation commit chronology is absent.
+- No database schema migration was added for P4-01/02. P5 connects attendee
+  booking UI to P4-01 and history/cancellation UI to the P4-02 contract, but
+  the P4-02 server code is not present on this branch. No full browser booking
+  journey was run. Shared rate-limit storage and production controls remain
+  incomplete.
 - `pnpm --filter @event-booking/backend test:postgres` passed on this branch:
   the initial migration applied and all 11 PostgreSQL tests passed (7
   persistence/readiness and 4 auth persistence cases). This does not verify
@@ -117,14 +153,16 @@ blocking decisions.
 
 ## Next recommended work
 
-1. Resolve the P4-02 history pagination and wrong-owner error contracts recorded
-   in the implementation plan, then plan and implement P4-02 on the same
-   `feature/phase-4-bookings` branch.
-2. Resolve/verify the existing `@nestjs/jwt@11.0.2` peer range warning against
+1. Carry the P4-02 implementation and docs onto `feature/phase-5-frontend`
+   after resolving its PostgreSQL test database gap; then run the combined
+   backend/frontend attendee journey.
+2. Review P5 implementation and provide the assessment-required separate
+   test/implementation commits only when authorized; do not invent history.
+3. Resolve/verify the existing `@nestjs/jwt@11.0.2` peer range warning against
    installed NestJS 12 before production exposure.
-3. Confirm database URL roles: pooled runtime connection and direct migration
+4. Confirm database URL roles: pooled runtime connection and direct migration
    connection if the chosen Prisma Postgres setup provides both.
-4. Implement remaining features with TDD and follow the
+5. Implement remaining features with TDD and follow the
    [security baseline](../security/security-baseline.md).
 
 ## Evidence and reporting rules

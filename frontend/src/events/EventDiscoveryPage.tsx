@@ -9,6 +9,9 @@ import {
 } from './events.api'
 import { toDateRangeQuery } from './date-range'
 import { formatTicketPrice } from './event-formatting'
+import AppNavigation from '../AppNavigation'
+import { useSession } from '../auth/session-context'
+import BookTicketsForm from '../bookings/BookTicketsForm'
 
 const PAGE_SIZE = 20
 const PRICE_PATTERN = /^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/
@@ -38,6 +41,7 @@ const EMPTY_FILTERS: EventFilters = {
 }
 
 export default function EventDiscoveryPage() {
+  const { session, endSession } = useSession()
   const [filters, setFilters] = useState<EventFilters>(EMPTY_FILTERS)
   const [query, setQuery] = useState<EventSearchCriteria>({
     page: 1,
@@ -165,28 +169,7 @@ export default function EventDiscoveryPage() {
   return (
     <main className="min-h-screen bg-[#f7f4ec] text-stone-950">
       <div className="mx-auto max-w-7xl px-5 py-5 sm:px-8 lg:py-8">
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <a className="flex items-center gap-3" href="/">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-950 text-lg font-bold text-amber-100 shadow-md shadow-emerald-950/15">
-              E
-            </span>
-            <span className="text-base font-semibold tracking-tight sm:text-lg">
-              Event Booking Platform
-            </span>
-          </a>
-          <a
-            className="group inline-flex items-center gap-2 rounded-full border border-emerald-950/15 bg-white/70 px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
-            href="#events"
-          >
-            Explore events
-            <span
-              aria-hidden="true"
-              className="transition-transform group-hover:translate-y-0.5"
-            >
-              ↓
-            </span>
-          </a>
-        </header>
+        <AppNavigation />
 
         <section
           aria-labelledby="page-title"
@@ -522,7 +505,15 @@ export default function EventDiscoveryPage() {
               <>
                 <div className="grid gap-5 md:grid-cols-2">
                   {eventsPage.data.map((event, index) => (
-                    <EventCard event={event} index={index} key={event.id} />
+                    <EventCard
+                      event={event}
+                      index={index}
+                      key={event.id}
+                      accessToken={session?.user.role === 'ATTENDEE' ? session.accessToken : undefined}
+                      isAnonymous={!session}
+                      onBooked={retryRequest}
+                      onUnauthorized={endSession}
+                    />
                   ))}
                 </div>
                 {eventsPage.meta.totalPages > 1 && (
@@ -570,7 +561,21 @@ export default function EventDiscoveryPage() {
   )
 }
 
-function EventCard({ event, index }: { event: EventSummary; index: number }) {
+function EventCard({
+  event,
+  index,
+  accessToken,
+  isAnonymous,
+  onBooked,
+  onUnauthorized,
+}: {
+  event: EventSummary
+  index: number
+  accessToken?: string
+  isAnonymous: boolean
+  onBooked: () => void
+  onUnauthorized: () => void
+}) {
   return (
     <article
       className="event-card overflow-hidden rounded-3xl border border-stone-200/80 bg-white shadow-sm"
@@ -627,6 +632,25 @@ function EventCard({ event, index }: { event: EventSummary; index: number }) {
                 } available`}
           </p>
         </div>
+        {accessToken ? (
+          <div className="mt-5">
+            <BookTicketsForm
+              accessToken={accessToken}
+              event={event}
+              onBooked={onBooked}
+              onUnauthorized={onUnauthorized}
+            />
+          </div>
+        ) : isAnonymous ? (
+          <div className="mt-5">
+            <a
+              className="inline-flex rounded-xl bg-emerald-950 px-4 py-2.5 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+              href="/login"
+            >
+              Sign in to reserve
+            </a>
+          </div>
+        ) : null}
       </div>
     </article>
   )

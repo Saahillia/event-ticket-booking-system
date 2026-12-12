@@ -50,6 +50,15 @@ Continue with [Lesson 3: administrator event management](03-admin-event-manageme
 to follow the verified P3-01 API, validation, authorization, persistence, and
 testing boundaries.
 
+For the P5-01 browser boundary, read
+[Lesson 5: SPA routing and in-memory sessions](05-spa-routing-and-memory-sessions.md)
+before extending the route tree or token lifecycle.
+
+For attendee booking/history and administrator event journeys, read
+[Lesson 6: attendee and administrator journeys](06-attendee-and-admin-journeys.md)
+for the API flow, runtime response checks, authorization boundaries, and
+transaction-verification limits.
+
 ### D. Connect design to implementation
 
 1. Layered architecture and dependency direction.

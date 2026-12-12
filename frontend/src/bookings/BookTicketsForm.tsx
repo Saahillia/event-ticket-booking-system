@@ -13,12 +13,14 @@ interface BookTicketsFormProps {
   event: EventSummary;
   accessToken: string;
   onBooked?: (receipt: BookingReceipt) => void;
+  onUnauthorized?: () => void;
 }
 
 function BookTicketsForm({
   event,
   accessToken,
   onBooked,
+  onUnauthorized,
 }: BookTicketsFormProps) {
   const maximumTickets = getMaximumBookableTickets(
     event.ticketPrice,
@@ -88,6 +90,9 @@ function BookTicketsForm({
       setReceipt(booking);
       onBooked?.(booking);
     } catch (error) {
+      if (error instanceof Error && 'statusCode' in error && error.statusCode === 401) {
+        onUnauthorized?.()
+      }
       setRequestError(
         error instanceof Error
           ? error.message

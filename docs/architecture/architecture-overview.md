@@ -44,7 +44,14 @@ sequenceDiagram
   Browser-->>Attendee: Update accessible UI state
 ```
 
-Only the health route exists today. The sequence illustrates the intended flow for future product actions and does not imply those features are implemented.
+The Phase 5 frontend implements public event discovery, registration/login,
+attendee booking/history, and administrator event management routes. Auth form
+submissions go through the typed frontend client; the allowlisted session stays
+in React memory and clears at expiry, sign-out, or reload. Booking/history and
+admin page tests use mocked HTTP responses. P4-02 backend history/cancellation
+code remains in a separate Phase 4 worktree and is not part of the current
+Phase 5 branch, so the route UI does not prove a complete live journey. The
+API remains authoritative for identity, inventory, ownership, and roles.
 
 ## Logical components
 

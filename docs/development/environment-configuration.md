@@ -29,7 +29,7 @@ Do not put real passwords, signing keys, or production endpoints in `.env.exampl
 | `EVENT_PUBLIC_RATE_TTL_MS` | `backend/.env`: public event read rate-limit window for each route | Defaults to `900000` (15 minutes); must be a positive integer no greater than `2147483647` |
 | `BOOKING_RATE_LIMIT` | `backend/.env`: attendee booking write requests per route and direct client IP | Defaults to `10`; must be a positive safe integer |
 | `BOOKING_RATE_TTL_MS` | `backend/.env`: booking write rate-limit window for each route | Defaults to `900000` (15 minutes); must be a positive integer no greater than `2147483647` |
-| `INITIAL_ADMIN_EMAIL` | `backend/.env`: initial administrator identity | Required only when explicitly running the admin seed; no default identity is supplied |
+| `INITIAL_ADMIN_EMAIL` | `backend/.env`: initial administrator identity | The repository's configured owner is Saahil Lia (`saahilklia22@gmail.com`); change only when intentionally transferring administration |
 | `INITIAL_ADMIN_PASSWORD` | `backend/.env`: initial administrator credential | Required only when explicitly running the admin seed; use a unique secret and never commit or log it |
 
 Make the PostgreSQL credentials and `DATABASE_URL` agree. URL-encode reserved characters in a password used inside a connection string.

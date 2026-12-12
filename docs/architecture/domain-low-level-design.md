@@ -530,11 +530,21 @@ only; production multi-instance deployment needs shared storage and a
 deliberately configured trusted proxy boundary.
 
 #### `GET /api/bookings/me`
-- **Access:** Protected (Returns caller's bookings only)
-- **Response (200 OK):** Array of booking objects populated with event summary.
+- **Access:** Protected; attendee only. Derive owner from the verified JWT
+  subject and never accept an owner ID from the caller.
+- **Pagination:** `page` defaults to 1 and is bounded to 1–10,000; `limit`
+  defaults to 20 and is bounded to 1–50. Return `{data, meta}` ordered by
+  `bookedAt DESC, id DESC`. The row allowlist is `id`, `eventId`, `eventName`,
+  `eventStartsAt`, `venue`, `ticketCount`, `unitPriceAtBooking`, `totalPrice`,
+  `status`, `bookedAt`, and `cancelledAt`; prices are decimal strings.
+- **Rate limit:** 60 requests per 15 minutes per direct peer IP, configured by
+  `BOOKING_HISTORY_RATE_LIMIT` and `BOOKING_HISTORY_RATE_TTL_MS`.
+- Empty history returns `data: []` and `totalPages: 0`.
 
 #### `POST /api/bookings/:id/cancel`
 - **Access:** Protected (Booking owner only)
+- A missing booking and a booking owned by someone else both return the same
+  generic `404 Booking not found.` response to prevent booking-ID enumeration.
 - **Response (200 OK):**
   ```json
   {
@@ -547,8 +557,7 @@ deliberately configured trusted proxy boundary.
 - **Error Responses:**
   - `400 Bad Request`: Event already started OR booking already cancelled.
   - `401 Unauthorized`: Not logged in.
-  - `403 Forbidden`: Attempting to cancel another user's booking.
-  - `404 Not Found`: Booking not found.
+  - `404 Not Found`: Booking is missing or is not owned by the caller (same response).
 
 ---
 
@@ -556,15 +565,45 @@ deliberately configured trusted proxy boundary.
 
 ### 5.1 Route & Screen Map
 
-```text
-/                      -> Event Discovery Dashboard (Upcoming events, search & filters)
-/login                 -> Sign In Form
-/register              -> Account Registration Form
-/bookings/me           -> My Bookings (List of reservations with Cancel action)
-/admin/events          -> Admin Event Management (List, Add Seats, Create, Edit, Archive)
+| Route | Page | Status |
+|---|---|---|
+| `/` and `/events` | Public upcoming event discovery and search | Implemented in P3-02; route aliases wired in P5-01 |
+| `/login` | Sign-in form calling `POST /api/auth/login` | Implemented in P5-01; frontend verification recorded in the P5-01 card |
+| `/register` | Registration form calling `POST /api/auth/register` | Implemented in P5-01; frontend verification recorded in the P5-01 card |
+| `*` | Not-found page with a discovery link | Implemented in P5-01 |
+| `/my-bookings` | My Bookings and eligible cancellation | Implemented in P5-02 against P4-02's recorded API contract; live backend integration remains blocked until P4-02 is carried into this branch |
+| `/admin/events` | Admin event and inventory management | Implemented in P5-03 using P3-01 APIs; backend authorization remains authoritative |
+
+### 5.2 P5-01 Auth and session data flow
+
+```mermaid
+sequenceDiagram
+  actor Visitor
+  participant Page as React auth page/form
+  participant Client as Typed auth API module
+  participant API as NestJS auth endpoint
+  participant Session as In-memory session context
+  Visitor->>Page: Submit email and password
+  Page->>Client: login/register(credentials)
+  Client->>API: POST /api/auth/login or /api/auth/register
+  API-->>Client: { user, accessToken }
+  Client->>Client: Validate response shape and token expiry
+  Client->>Session: Store allowlisted user/token in React memory
+  Session-->>Page: Auth-aware navigation updates
+  Note over Session: Expiry and sign-out clear state; reload starts signed out
 ```
 
-### 5.2 Design Tokens & UI Guidelines (Tailwind CSS)
+Passwords are sent only in the request body to the same-origin `/api` path; they
+are not put in URLs, browser storage, or application logs. The client constructs
+a fresh allowlisted response object instead of retaining arbitrary API fields.
+The decoded token expiry only schedules local session cleanup; the client does
+not verify the signature or use role state as an authorization boundary. The
+backend guard remains authoritative for protected requests. This bearer-only
+design does not use cookies, so cookie CSRF controls do not apply; active
+same-origin XSS could still act with the in-memory token. CSP and production
+security headers remain hardening work.
+
+### 5.3 Design Tokens & UI Guidelines (Tailwind CSS)
 - **Color Palette:**
   - Primary / Brand: Emerald (`emerald-600`, `emerald-700`, `emerald-800`)
   - Neutral / Surface: Stone (`stone-50`, `stone-100`, `stone-200`, `stone-800`, `stone-900`)

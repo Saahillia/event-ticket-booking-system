@@ -44,6 +44,16 @@ export interface EventPage {
 const CATEGORY_SET = new Set<string>(EVENT_CATEGORIES)
 const TICKET_PRICE_PATTERN = /^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/
 
+export class EventsApiError extends Error {
+  readonly statusCode: number
+
+  constructor(message: string, statusCode: number) {
+    super(message)
+    this.name = 'EventsApiError'
+    this.statusCode = statusCode
+  }
+}
+
 export async function fetchEvents(
   criteria: EventSearchCriteria,
   signal: AbortSignal,
@@ -66,7 +76,10 @@ export async function fetchEvents(
   const payload: unknown = await readResponseBody(response)
 
   if (!response.ok) {
-    throw new Error(readErrorMessage(payload) ?? `Request failed (${response.status}).`)
+    throw new EventsApiError(
+      readErrorMessage(payload) ?? `Request failed (${response.status}).`,
+      response.status,
+    )
   }
 
   if (!isEventPage(payload)) {

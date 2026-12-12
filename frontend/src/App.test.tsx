@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
 import App from './App'
 
 const eventPage = {
@@ -19,11 +20,27 @@ const eventPage = {
   meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
 }
 
-function response(body: unknown, ok = true) {
+function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
-    status: ok ? 200 : 400,
+    status,
     headers: { 'Content-Type': 'application/json' },
   })
+}
+
+function tokenExpiringAt(timestamp: number): string {
+  const payload = btoa(JSON.stringify({ exp: Math.floor(timestamp / 1000) }))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '')
+  return `e30.${payload}.synthetic-signature`
+}
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  )
 }
 
 describe('App', () => {
@@ -32,7 +49,7 @@ describe('App', () => {
   })
 
   it('loads and displays upcoming events from the public API', async () => {
-    render(<App />)
+    renderAt('/')
 
     expect(
       await screen.findByRole('heading', {
@@ -46,8 +63,172 @@ describe('App', () => {
     expect(screen.getByText('25 tickets available')).toBeInTheDocument()
   })
 
+  it('renders the sign-in page when its route is opened directly', () => {
+    renderAt('/login')
+
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /create an account/i })).toHaveAttribute(
+      'href',
+      '/register',
+    )
+  })
+
+  it('renders the registration page when its route is opened directly', () => {
+    renderAt('/register')
+
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Sign in' }).at(-1)).toHaveAttribute(
+      'href',
+      '/login',
+    )
+  })
+
+  it('requires sign-in before showing private booking history', () => {
+    renderAt('/my-bookings')
+
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+  })
+
+  it('offers anonymous visitors a sign-in path to reserve tickets', async () => {
+    renderAt('/')
+
+    expect(await screen.findByRole('link', { name: 'Sign in to reserve' })).toHaveAttribute(
+      'href',
+      '/login',
+    )
+  })
+
+  it('requires an admin session before showing event management', () => {
+    renderAt('/admin/events')
+
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+  })
+
+  it('shows a working not-found route for unknown URLs', () => {
+    renderAt('/route-that-does-not-exist')
+
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /browse events/i })).toHaveAttribute(
+      'href',
+      '/',
+    )
+  })
+
+  it('registers through the API and keeps the issued session in memory', async () => {
+    const fetchMock = vi.mocked(fetch)
+    fetchMock.mockResolvedValueOnce(
+      response({
+        user: {
+          id: '00000000-0000-4000-8000-000000000001',
+          email: 'attendee@example.com',
+          role: 'ATTENDEE',
+        },
+        accessToken: tokenExpiringAt(Date.now() + 60_000),
+      }),
+    )
+    const user = userEvent.setup()
+    const { unmount } = renderAt('/register')
+
+    await user.type(screen.getByLabelText('Email address'), 'attendee@example.com')
+    await user.type(screen.getByLabelText('Password'), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/auth/register',
+      expect.objectContaining({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'attendee@example.com',
+          password: 'Password123!',
+        }),
+      }),
+    )
+    expect(await screen.findByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+    expect(screen.getByText('attendee@example.com')).toBeInTheDocument()
+    expect(localStorage.length).toBe(0)
+    expect(sessionStorage.length).toBe(0)
+
+    unmount()
+    const reloaded = renderAt('/')
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByText('attendee@example.com')).not.toBeInTheDocument()
+    reloaded.unmount()
+  })
+
+  it('signs in using the API and supports logout without persistent token storage', async () => {
+    const fetchMock = vi.mocked(fetch)
+    fetchMock.mockResolvedValueOnce(
+      response({
+        user: {
+          id: '00000000-0000-4000-8000-000000000001',
+          email: 'attendee@example.com',
+          role: 'ATTENDEE',
+        },
+        accessToken: tokenExpiringAt(Date.now() + 60_000),
+      }),
+    )
+    const user = userEvent.setup()
+    renderAt('/login')
+
+    await user.type(screen.getByLabelText('Email address'), 'attendee@example.com')
+    await user.type(screen.getByLabelText('Password'), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/auth/login',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          email: 'attendee@example.com',
+          password: 'Password123!',
+        }),
+      }),
+    )
+    const signOut = await screen.findByRole('button', { name: 'Sign out' })
+    fireEvent.click(signOut)
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument()
+    expect(localStorage.length).toBe(0)
+    expect(sessionStorage.length).toBe(0)
+  })
+
+  it.each([
+    [401, { message: 'Invalid credentials.' }, 'Invalid credentials.'],
+    [403, { message: 'Access denied.' }, 'Access denied.'],
+    [409, { message: 'User with this email already exists.' }, 'already exists'],
+    [429, { message: 'Too many login attempts.' }, 'Too many login attempts.'],
+    [200, { user: { email: 'attendee@example.com' } }, 'invalid response'],
+  ])(
+    'keeps the user signed out when authentication fails or returns invalid data (%i)',
+    async (status, payload, errorText) => {
+      vi.mocked(fetch).mockResolvedValueOnce(response(payload, status))
+      const user = userEvent.setup()
+      renderAt('/login')
+
+      await user.type(screen.getByLabelText('Email address'), 'attendee@example.com')
+      await user.type(screen.getByLabelText('Password'), 'Password123!')
+      await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(errorText)
+      expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+    },
+  )
+
+  it('keeps the user signed out and shows a useful message on network failure', async () => {
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Network unavailable.'))
+    const user = userEvent.setup()
+    renderAt('/login')
+
+    await user.type(screen.getByLabelText('Email address'), 'attendee@example.com')
+    await user.type(screen.getByLabelText('Password'), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network unavailable.')
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+  })
+
   it('provides a working in-page link to the event search', () => {
-    render(<App />)
+    renderAt('/')
 
     expect(
       screen.getByRole('link', { name: 'Browse upcoming events' }),
@@ -62,7 +243,7 @@ describe('App', () => {
     })
     vi.stubGlobal('fetch', vi.fn().mockReturnValue(pendingResponse))
 
-    render(<App />)
+    renderAt('/')
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading events')
     resolveResponse(response(eventPage))
@@ -77,7 +258,7 @@ describe('App', () => {
       }),
     )
 
-    render(<App />)
+    renderAt('/')
 
     expect(
       await screen.findByText('No upcoming events found.'),
@@ -98,7 +279,7 @@ describe('App', () => {
       }),
     )
 
-    render(<App />)
+    renderAt('/')
 
     expect(await screen.findByText('Sold out')).toBeInTheDocument()
     expect(screen.getByText('₹1,23,45,678.91')).toBeInTheDocument()
@@ -110,7 +291,7 @@ describe('App', () => {
     fetchMock.mockResolvedValueOnce(response(eventPage))
     const user = userEvent.setup()
 
-    render(<App />)
+    renderAt('/')
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Network unavailable',
@@ -122,7 +303,7 @@ describe('App', () => {
   it('toggles the filter panel without losing draft values', async () => {
     const user = userEvent.setup()
 
-    render(<App />)
+    renderAt('/')
 
     await screen.findByText('Global Tech Summit')
     const toggle = screen.getByRole('button', { name: 'Filters' })
@@ -150,7 +331,7 @@ describe('App', () => {
     fetchMock.mockResolvedValueOnce(response(eventPage))
     const user = userEvent.setup()
 
-    render(<App />)
+    renderAt('/')
 
     await screen.findByText('Global Tech Summit')
     await user.click(screen.getByRole('button', { name: 'Filters' }))
@@ -186,7 +367,7 @@ describe('App', () => {
     )
     const user = userEvent.setup()
 
-    render(<App />)
+    renderAt('/')
 
     expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Next page' }))
@@ -201,7 +382,7 @@ describe('App', () => {
     const fetchMock = vi.mocked(fetch)
     const user = userEvent.setup()
 
-    render(<App />)
+    renderAt('/')
 
     await screen.findByRole('heading', {
       name: 'Find your next great experience.',

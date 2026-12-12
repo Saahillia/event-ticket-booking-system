@@ -85,13 +85,14 @@ Payment capture/refunds, seat maps, waitlists, email/SMS delivery, third-party e
 
 - Whether a future admin journey needs an all-events/history list beyond the
   public upcoming list; P3-01 intentionally adds no admin-only list endpoint.
-- The `GET /api/bookings/me` pagination/response contract: the current LLD
-  says an array, while the security baseline requires bounded list work. P4-02
-  is blocked until a bounded response shape is selected.
-- The response for cancellation attempts against another user's booking: the
-  LLD specifies `403`, while hiding whether the booking exists would require
-  `404`. P4-02 is blocked until this privacy/API trade-off is selected.
 - Production logout/revocation, signing-key rotation, and refresh-token policy.
+
+The owner selected bounded page/limit pagination (`page=1`, `limit=20`,
+maximum page 10,000 and limit 50) for booking history, ordered newest first
+with a stable ID tie-breaker and an explicit `{data,meta}` response. Missing
+and non-owned cancellation IDs return the same generic `404` to avoid exposing
+booking existence. The selection and rationale are recorded in the P4-02 card
+and API LLD; backend implementation is in the separate Phase 4 worktree.
 
 Event categories, code normalization, INR/decimal precision, public read access,
 archival, P3-01 time entry, P3-02 search semantics, public read limits, and
