@@ -2608,7 +2608,8 @@ only for admins` failed because the route returned 404 instead of the expected
 
 ### P6-02 — CI, test strategy, and supply-chain checks
 
-- **Status:** Partial on `feature/phase-6-ci`
+- **Status:** In progress on `feature/phase-6-ci`; pushed run failed during
+  tool setup because `setup-node` could not find pnpm before Corepack activation
 - **Outcome:** every branch receives repeatable automated quality feedback.
 - **UI:** CI status/checks visible on pull request; no product screen.
 - **API/data:** CI runs format/lint/typecheck/build/unit/API tests; isolated
@@ -2740,6 +2741,32 @@ only for admins` failed because the route returned 404 instead of the expected
   If any fail due to the override, revert it and record the advisory as open.
   No DB schema/data effect. This dependency-only change does not warrant a
   fabricated behavior Red test.
+
+#### P6-02 GitHub runner pnpm setup follow-up plan (2026-12-12; before workflow edit)
+
+- **Observed failure:** remote run `48989118211` failed in `actions/setup-node`
+  with `Unable to locate executable file: pnpm`. The action's pnpm cache
+  discovery runs before the existing Corepack activation step.
+- **Scope/acceptance:** remove only `setup-node`'s pnpm cache configuration;
+  keep Node 24 from `.nvmrc`, activate the repository-pinned pnpm 11.24.0 via
+  Corepack, preserve frozen install and every quality/database check. The next
+  pushed run must pass before P6-02 is considered remotely verified.
+- **Affected files/data flow:** `.github/workflows/ci.yml` and this P6-02
+  evidence. Runner setup becomes Node -> Corepack/pnpm -> frozen install ->
+  existing checks. No app, API, database schema/data, secret, or deployment
+  behavior changes.
+- **Security/trust boundary:** no new action, permission, credential, or
+  network target is introduced. Existing read-only permissions, action SHA
+  pins, ephemeral PostgreSQL service, and lockfile remain in force.
+- **Alternative/trade-off:** adding another setup action would also provide
+  pnpm before cache discovery but adds a third-party action and another SHA to
+  maintain. Disabling only this cache avoids that setup-order dependency at
+  the cost of slower dependency installation.
+- **Rollback/verification:** restore the cache keys if a later workflow change
+  installs pnpm before `setup-node`; no runtime/database rollback applies.
+  Run workflow formatting/syntax checks and inspect the diff locally, then push
+  and inspect the actual GitHub run. Workflow wiring is documentation/config
+  work, so application Red-Green testing does not apply.
 
 #### Initial P6-02 implementation and verification evidence (2026-12-12; superseded by the latest verification below)
 
