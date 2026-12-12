@@ -7,11 +7,15 @@ import { PrismaService } from './prisma/prisma.service.js';
 
 describe('AppController', () => {
   let appController: AppController;
-  let mockPrismaService: { isHealthy: ReturnType<typeof vi.fn> };
+  let mockPrismaService: {
+    isHealthy: ReturnType<typeof vi.fn>;
+    isSchemaReady: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     mockPrismaService = {
       isHealthy: vi.fn(),
+      isSchemaReady: vi.fn(),
     };
 
     const app: TestingModule = await Test.createTestingModule({
@@ -40,8 +44,10 @@ describe('AppController', () => {
   describe('health/ready (readiness)', () => {
     it('returns ok and connected when database is healthy', async () => {
       mockPrismaService.isHealthy.mockResolvedValue(true);
+      mockPrismaService.isSchemaReady.mockResolvedValue(true);
+      const mockStatus = vi.fn();
       const mockResponse = {
-        status: vi.fn(),
+        status: mockStatus,
       } as unknown as Response;
 
       const result = await appController.getReadiness(mockResponse);
@@ -49,14 +55,16 @@ describe('AppController', () => {
       expect(result).toEqual({
         status: 'ok',
         database: 'connected',
+        schema: 'ready',
       });
-      expect(mockResponse.status).not.toHaveBeenCalled();
+      expect(mockStatus).not.toHaveBeenCalled();
     });
 
     it('returns degraded and disconnected with 503 when database is unhealthy', async () => {
       mockPrismaService.isHealthy.mockResolvedValue(false);
+      const mockStatus = vi.fn();
       const mockResponse = {
-        status: vi.fn(),
+        status: mockStatus,
       } as unknown as Response;
 
       const result = await appController.getReadiness(mockResponse);
@@ -64,8 +72,31 @@ describe('AppController', () => {
       expect(result).toEqual({
         status: 'degraded',
         database: 'disconnected',
+        schema: 'unknown',
       });
-      expect(mockResponse.status).toHaveBeenCalledWith(HttpStatus.SERVICE_UNAVAILABLE);
+      expect(mockStatus.mock.calls).toContainEqual([
+        HttpStatus.SERVICE_UNAVAILABLE,
+      ]);
+    });
+
+    it('returns degraded with 503 when the application schema is missing', async () => {
+      mockPrismaService.isHealthy.mockResolvedValue(true);
+      mockPrismaService.isSchemaReady.mockResolvedValue(false);
+      const mockStatus = vi.fn();
+      const mockResponse = {
+        status: mockStatus,
+      } as unknown as Response;
+
+      const result = await appController.getReadiness(mockResponse);
+
+      expect(result).toEqual({
+        status: 'degraded',
+        database: 'connected',
+        schema: 'missing',
+      });
+      expect(mockStatus.mock.calls).toContainEqual([
+        HttpStatus.SERVICE_UNAVAILABLE,
+      ]);
     });
   });
 });

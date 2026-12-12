@@ -17,6 +17,29 @@ class SecurityFailureTestController {
     throw new Error('SENSITIVE_EXCEPTION_MARKER');
   }
 
+  @Get('database-unavailable')
+  throwDatabaseConnectionError(): never {
+    const error = Object.assign(
+      new Error('DATABASE_URL=postgres://user:password@db.example'),
+      { code: 'EAI_AGAIN' },
+    );
+    throw error;
+  }
+
+  @Get('untrusted-code')
+  throwErrorWithUntrustedCode(): never {
+    throw Object.assign(new Error('untrusted message'), {
+      code: 'TOKEN_SECRET_MARKER',
+    });
+  }
+
+  @Get('untrusted-prisma-code')
+  throwErrorWithUntrustedPrismaCode(): never {
+    throw Object.assign(new Error('untrusted database message'), {
+      code: 'P9999',
+    });
+  }
+
   @Get('known-client-error')
   throwKnownClientError(): never {
     throw new BadRequestException('Safe client message');
@@ -25,13 +48,17 @@ class SecurityFailureTestController {
 
 describe('AppController (e2e)', () => {
   let app: NestExpressApplication;
-  let mockPrismaService: { isHealthy: ReturnType<typeof vi.fn> };
+  let mockPrismaService: {
+    isHealthy: ReturnType<typeof vi.fn>;
+    isSchemaReady: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     vi.stubEnv('JWT_SECRET', 'test-only-jwt-secret-with-at-least-32-bytes');
     vi.stubEnv('WEB_ORIGIN', 'http://localhost:5173');
     mockPrismaService = {
       isHealthy: vi.fn().mockResolvedValue(true),
+      isSchemaReady: vi.fn().mockResolvedValue(true),
     };
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -120,6 +147,63 @@ describe('AppController (e2e)', () => {
     expect(logs).toContain('"statusCode":500');
   });
 
+  it('logs an allowlisted database error code without logging its message', async () => {
+    const errorLog = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/security-test/database-unavailable')
+      .expect(500);
+
+    const logEntry = JSON.parse(String(errorLog.mock.calls[0]?.[0]));
+    expect(logEntry).toMatchObject({
+      requestId: response.headers['x-request-id'],
+      method: 'GET',
+      path: '/api/security-test/database-unavailable',
+      statusCode: 500,
+      errorCategory: 'database_connection',
+      errorCode: 'EAI_AGAIN',
+    });
+    expect(JSON.stringify(logEntry)).not.toContain('DATABASE_URL');
+    expect(JSON.stringify(logEntry)).not.toContain('password');
+    expect(JSON.stringify(logEntry)).not.toContain('db.example');
+    expect(response.body).toEqual({
+      statusCode: 500,
+      message: 'Internal server error',
+    });
+  });
+
+  it('does not log an arbitrary exception code', async () => {
+    const errorLog = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    await request(app.getHttpServer())
+      .get('/api/security-test/untrusted-code')
+      .expect(500);
+
+    const log = String(errorLog.mock.calls[0]?.[0]);
+    expect(log).toContain('"errorCategory":"unknown"');
+    expect(log).toContain('"errorCode":"unknown"');
+    expect(log).not.toContain('TOKEN_SECRET_MARKER');
+    expect(log).not.toContain('untrusted message');
+  });
+
+  it('does not treat an unreviewed Prisma-shaped code as allowlisted', async () => {
+    const errorLog = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    await request(app.getHttpServer())
+      .get('/api/security-test/untrusted-prisma-code')
+      .expect(500);
+
+    const log = String(errorLog.mock.calls[0]?.[0]);
+    expect(log).toContain('"errorCategory":"unknown"');
+    expect(log).toContain('"errorCode":"unknown"');
+    expect(log).not.toContain('P9999');
+    expect(log).not.toContain('untrusted database message');
+  });
+
   it('preserves known client errors and attaches their request ID', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/security-test/known-client-error')
@@ -176,6 +260,19 @@ describe('AppController (e2e)', () => {
       .expect({
         status: 'ok',
         database: 'connected',
+        schema: 'ready',
+      });
+  });
+
+  it('/api/health/ready (GET) - returns 503 when application tables are missing', () => {
+    mockPrismaService.isSchemaReady.mockResolvedValueOnce(false);
+    return request(app.getHttpServer())
+      .get('/api/health/ready')
+      .expect(503)
+      .expect({
+        status: 'degraded',
+        database: 'connected',
+        schema: 'missing',
       });
   });
 
@@ -187,10 +284,12 @@ describe('AppController (e2e)', () => {
       .expect({
         status: 'degraded',
         database: 'disconnected',
+        schema: 'unknown',
       });
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     if (app) {
       await app.close();
     }
