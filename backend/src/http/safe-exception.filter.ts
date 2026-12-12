@@ -8,6 +8,34 @@ import {
 import type { Request, Response } from 'express';
 import { REQUEST_ID_HEADER } from './request-context.middleware.js';
 
+const DATABASE_CONNECTION_CODES = new Set([
+  'EAI_AGAIN',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ENOTFOUND',
+  'ETIMEDOUT',
+  'P1001',
+  'P1002',
+  'P1017',
+]);
+
+function getSafeErrorDetails(exception: unknown) {
+  if (typeof exception !== 'object' || exception === null) {
+    return { errorCategory: 'unknown', errorCode: 'unknown' };
+  }
+
+  const descriptor = Object.getOwnPropertyDescriptor(exception, 'code');
+  const code =
+    descriptor && 'value' in descriptor && typeof descriptor.value === 'string'
+      ? descriptor.value
+      : undefined;
+
+  if (code && DATABASE_CONNECTION_CODES.has(code)) {
+    return { errorCategory: 'database_connection', errorCode: code };
+  }
+  return { errorCategory: 'unknown', errorCode: 'unknown' };
+}
+
 @Catch()
 export class SafeExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(SafeExceptionFilter.name);
@@ -31,6 +59,7 @@ export class SafeExceptionFilter implements ExceptionFilter {
           method: request.method,
           path: request.path,
           statusCode,
+          ...getSafeErrorDetails(exception),
         }),
       );
       response.status(statusCode).json({
