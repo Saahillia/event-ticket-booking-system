@@ -22,7 +22,10 @@ function RegisterForm({
 
   return (
     <section aria-labelledby="register-title" className="mx-auto w-full max-w-md">
-      <h1 className="mb-6 text-3xl font-semibold tracking-tight" id="register-title">
+      <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-emerald-800">
+        Start with a good plan
+      </p>
+      <h1 className="mb-7 font-serif text-4xl font-semibold tracking-tight" id="register-title">
         Create your account
       </h1>
       <form aria-busy={isSubmitting} className="space-y-5" onSubmit={handleSubmit}>
@@ -32,7 +35,7 @@ function RegisterForm({
           </label>
           <input
             autoComplete="email"
-            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+            className="w-full rounded-xl border border-stone-300 bg-stone-50 px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
             disabled={isSubmitting}
             id="register-email"
             maxLength={254}
@@ -55,7 +58,7 @@ function RegisterForm({
           </p>
         ) : null}
         <button
-          className="w-full rounded-md bg-emerald-900 px-4 py-2 font-medium text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 disabled:cursor-wait disabled:opacity-60"
+          className="w-full rounded-xl bg-amber-300 px-5 py-3.5 font-bold text-emerald-950 shadow-lg shadow-emerald-950/10 transition hover:-translate-y-0.5 hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 disabled:cursor-wait disabled:opacity-60"
           disabled={isSubmitting}
           type="submit"
         >

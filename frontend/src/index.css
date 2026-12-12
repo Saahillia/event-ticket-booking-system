@@ -29,6 +29,18 @@ a {
     linear-gradient(118deg, #123f35 0%, #0c302a 52%, #183d35 100%);
 }
 
+.auth-story-panel {
+  background:
+    radial-gradient(ellipse at 84% 12%, rgb(238 191 109 / 22%), transparent 35%),
+    linear-gradient(145deg, #123f35 0%, #0b2d28 56%, #17473b 100%);
+}
+
+.auth-story-panel > div[aria-hidden='true'] {
+  background:
+    radial-gradient(circle at 14% 83%, rgb(88 150 117 / 35%), transparent 34%),
+    radial-gradient(circle at 80% 76%, rgb(239 186 97 / 13%), transparent 28%);
+}
+
 .hero-ambient {
   background:
     radial-gradient(circle at 8% 100%, rgb(91 145 113 / 32%), transparent 36%),

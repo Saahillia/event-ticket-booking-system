@@ -12,14 +12,11 @@ import { formatTicketPrice } from './event-formatting'
 import AppNavigation from '../AppNavigation'
 import { useSession } from '../auth/session-context'
 import BookTicketsForm from '../bookings/BookTicketsForm'
+import { formatIndiaDateTime } from '../india-time'
+import AppFooter from '../AppFooter'
 
 const PAGE_SIZE = 20
 const PRICE_PATTERN = /^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/
-const dateFormatter = new Intl.DateTimeFormat('en-IN', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  hourCycle: 'h23',
-})
 interface EventFilters {
   name: string
   venue: string
@@ -550,12 +547,7 @@ export default function EventDiscoveryPage() {
           </div>
         </section>
 
-        <footer className="border-t border-emerald-950/10 py-6 text-sm text-stone-600">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>Event Booking Platform</span>
-            <span>Times shown in your local timezone · Prices in INR</span>
-          </div>
-        </footer>
+        <AppFooter />
       </div>
     </main>
   )
@@ -601,7 +593,7 @@ function EventCard({
               className="text-sm font-semibold text-emerald-900"
               dateTime={event.startsAt}
             >
-              {dateFormatter.format(new Date(event.startsAt))}
+              {formatIndiaDateTime(event.startsAt)}
             </time>
           </div>
           <h3 className="text-xl font-semibold tracking-tight text-stone-950 sm:text-2xl">

@@ -21,6 +21,20 @@ high Prisma-transitive advisory and there is no remote Actions run. Production
 TLS/proxy, DB role review, and P4-02 history/cancellation integration remain
 open; no complete booking journey is claimed.
 
+P6-03 is Implemented—unverified. The public header makes account creation and
+the admin portal visible, successful admin login opens event management, and
+event/admin/booking timestamps and date filters use Asia/Kolkata independently
+of the browser timezone. The auth pages and footer have been refreshed; INR
+price remains an exact decimal string. Under `TZ=UTC`, focused frontend tests
+passed (5 files, 45 tests); the full frontend suite passed (18 files, 86 tests),
+and frontend typecheck, lint, and build passed. The
+backend event HTTP suite passed 17 tests covering admin creation, role denial,
+and decimal-string price through an in-memory persistence double. This does
+not verify PostgreSQL persistence or a live browser/device accessibility
+review. P6-04 is planned to add sourced India event listings and a separate
+attributed, non-bookable past-event gallery; seeded availability/prices must
+be labeled as demonstration reservations, not official tickets.
+
 P5-01 through P5-03 are committed and pushed on
 `feature/phase-5-frontend` (`a088374`). Repeated verification passed:
 `pnpm --dir frontend lint`, `pnpm --dir frontend typecheck`,
@@ -161,16 +175,19 @@ P5-03 implementation and verification evidence.
 
 ## Next recommended work
 
-1. Carry the P4-02 implementation and docs onto `feature/phase-5-frontend`
+1. Implement P6-04's sourced event listings and attributed past-event gallery
+   on the current P6 branch; keep demo availability and prices clearly
+   distinguished from official ticket inventory.
+2. Carry the P4-02 implementation and docs onto `feature/phase-5-frontend`
    after resolving its PostgreSQL test database gap; then run the combined
    backend/frontend attendee journey.
-2. Review P5 implementation and provide the assessment-required separate
+3. Review P5 implementation and provide the assessment-required separate
    test/implementation commits only when authorized; do not invent history.
-3. Resolve/verify the existing `@nestjs/jwt@11.0.2` peer range warning against
+4. Resolve/verify the existing `@nestjs/jwt@11.0.2` peer range warning against
    installed NestJS 12 before production exposure.
-4. Confirm database URL roles: pooled runtime connection and direct migration
+5. Confirm database URL roles: pooled runtime connection and direct migration
    connection if the chosen Prisma Postgres setup provides both.
-5. Implement remaining features with TDD and follow the
+6. Implement remaining features with TDD and follow the
    [security baseline](../security/security-baseline.md).
 
 ## Evidence and reporting rules

@@ -44,8 +44,8 @@
 
 ### Event time and money API representation
 
-- The admin UI uses a `datetime-local` field interpreted in the administrator's browser timezone. It converts the selected local value to an ISO-8601 UTC timestamp before sending it to the API. The API requires an explicit timezone designator and persists the resulting instant in PostgreSQL `TIMESTAMPTZ`.
-- No event/venue timezone is persisted in v1. A viewer's browser timezone determines the displayed wall time; daylight-saving ambiguity/nonexistent local times follow browser date-time behavior. This is a deliberate simplicity trade-off, not venue-timezone support.
+- The admin UI uses a `datetime-local` field interpreted as India Standard Time (`Asia/Kolkata`, UTC+05:30), independent of the administrator's device zone. It converts the selected IST value to an ISO-8601 UTC timestamp before sending it to the API. The API requires an explicit timezone designator and persists the resulting instant in PostgreSQL `TIMESTAMPTZ`.
+- No event/venue timezone is persisted in v1. Public event, admin, and booking-history views use `Asia/Kolkata`; date filters convert India calendar-day bounds to UTC. This is an India-only presentation choice, not multi-zone venue-time support.
 - Ticket amounts are INR. The API accepts and returns decimal strings such as `"99.50"`; persistence uses `Decimal(10,2)`. Do not parse ticket amounts into JavaScript `number` for arithmetic or wire serialization.
 
 ### 1.3 Booking Entity
@@ -420,10 +420,10 @@ with `Retry-After`. The current in-memory store is single-process only.
   - `maxPrice`: bounded decimal string (optional, inclusive upper bound: `ticketPrice <= maxPrice`)
   - `page`: integer (optional, default 1, range 1–10,000)
   - `limit`: integer (optional, default 20, range 1–50)
-- **Validation:** Reject malformed values and reversed date or price ranges with `400 Bad Request`. The frontend interprets date controls as full days in the viewer's browser timezone and sends explicit UTC instants.
+- **Validation:** Reject malformed values and reversed date or price ranges with `400 Bad Request`. The frontend interprets date controls as full days in `Asia/Kolkata` and sends explicit UTC instants.
 - **Ordering:** `startsAt` ascending, then `id` ascending for stable page boundaries.
 - **Response (200 OK):** Same pagination structure as `GET /api/events`.
-- **Presentation:** Event timestamps display in the viewer's browser timezone using `en-IN` and a 24-hour clock; INR amounts display as exact decimal strings with `₹`.
+- **Presentation:** Event timestamps display in `Asia/Kolkata` using `en-IN` and a 24-hour clock; INR amounts display as exact decimal strings with `₹`.
 
 #### `POST /api/events`
 - **Access:** Protected (`ADMIN` only)

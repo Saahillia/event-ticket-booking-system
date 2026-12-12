@@ -63,8 +63,8 @@ Administrative authorization is a server-side role check. A public registration 
 - **No assigned seats.** Inventory is a count of available tickets.
 - **Admin bootstrap must be controlled.** Public registration cannot grant an admin role. ADR-002 selects a controlled seed requiring explicit credentials from secure environment variables; never commit defaults or credentials.
 - **Preserve booking history.** ADR-002 selects soft archival for event removal, retaining the event row and historical booking references. The behavior is implemented and PostgreSQL-tested in P3-01.
-- **Time is stored and compared consistently.** Persist instants in UTC. P3-01 implements admin date/time entry in the administrator's browser timezone and conversion to an ISO UTC instant. No venue timezone is stored; viewers see their local time, and daylight-saving transitions follow browser behavior. See ADR-002 for the rationale and trade-off.
-- **Indian UI presentation.** The owner selected `en-IN` presentation, 24-hour event times, and INR with the rupee symbol across the product, while retaining browser-local timezone display and date filtering. This changes formatting, not the underlying UTC instant or currency storage contract.
+- **Time is stored and compared consistently.** Persist instants in UTC. By the owner's 2026-12-12 update, admin date/time entry, public event display, booking history, and event-search calendar boundaries use `Asia/Kolkata`/IST and convert to explicit UTC instants at the frontend API boundary. No venue timezone is stored. See ADR-002 for the rationale and trade-off.
+- **Indian UI presentation.** Use `en-IN`, 24-hour `Asia/Kolkata` event times, IST labels, and INR with the rupee symbol across the product. The browser/device timezone must not change event date/time meaning or display.
 
 ## Acceptance criteria for the first release
 

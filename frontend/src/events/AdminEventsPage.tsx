@@ -14,13 +14,10 @@ import {
   updateManagedEvent,
 } from './event-management.api'
 import { EventsApiError, fetchEvents, type EventSummary } from './events.api'
+import { formatIndiaDateTime } from '../india-time'
+import AppFooter from '../AppFooter'
 
 type EditorState = 'create' | { event: EventSummary } | null
-const eventDateFormatter = new Intl.DateTimeFormat('en-IN', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  hourCycle: 'h23',
-})
 
 export default function AdminEventsPage() {
   const { session, endSession } = useSession()
@@ -217,7 +214,7 @@ export default function AdminEventsPage() {
                         {event.availableTickets} tickets · {event.ticketPrice} INR
                       </p>
                     </div>
-                      <time className="text-sm text-stone-600" dateTime={event.startsAt}>{eventDateFormatter.format(new Date(event.startsAt))}</time>
+                      <time className="text-sm text-stone-600" dateTime={event.startsAt}>{formatIndiaDateTime(event.startsAt)}</time>
                   </div>
                   <div className="mt-5 flex flex-wrap gap-3">
                     <button className="rounded-lg border border-stone-300 px-4 py-2 font-semibold" onClick={() => { setError(undefined); setEditor({ event }) }} type="button">Edit event</button>
@@ -251,6 +248,9 @@ export default function AdminEventsPage() {
             </>
           )}
         </section>
+      </div>
+      <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <AppFooter />
       </div>
     </main>
   )

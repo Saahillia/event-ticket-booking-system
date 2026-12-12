@@ -7,6 +7,10 @@ import type {
   EventFormRecord,
   EventFormSubmission,
 } from "./event.types";
+import {
+  indiaDateTimeLocalToUtc,
+  toIndiaDateTimeLocalValue,
+} from "../india-time";
 
 interface BaseEventFormProps {
   onSubmit: (submission: EventFormSubmission) => void;
@@ -53,17 +57,19 @@ function EventForm(props: EventFormProps) {
     }
 
     const localStart = readFormString(formData, "startsAt");
-    const startInstant = new Date(localStart);
-    if (Number.isNaN(startInstant.getTime())) {
+    let startsAt: string;
+    try {
+      startsAt = indiaDateTimeLocalToUtc(localStart);
+    } catch {
       setValidationError("Enter a valid event start time.");
       return;
     }
-    if (mode === "create" && startInstant.getTime() <= Date.now()) {
+    if (mode === "create" && Date.parse(startsAt) <= Date.now()) {
       setValidationError("Choose a future event start time.");
       return;
     }
 
-    fields.startsAt = startInstant.toISOString();
+    fields.startsAt = startsAt;
     clearValidationError();
 
     if (mode === "create") {
@@ -196,7 +202,7 @@ function EventForm(props: EventFormProps) {
           </label>
           <input
             className={inputClassName}
-            defaultValue={event ? toLocalDateTimeValue(event.startsAt) : ""}
+            defaultValue={event ? toIndiaDateTimeLocalValue(event.startsAt) : ""}
             disabled={isSubmitting}
             id="event-starts-at"
             name="startsAt"
@@ -204,7 +210,7 @@ function EventForm(props: EventFormProps) {
             type="datetime-local"
           />
           <p className="mt-1 text-sm text-stone-600">
-            Entered in your browser's local timezone.
+            All event times use India Standard Time (IST).
           </p>
         </div>
         <div>
@@ -285,17 +291,6 @@ function readFormString(formData: FormData, name: string): string {
     throw new Error(`The event form is missing the ${name} field.`);
   }
   return value;
-}
-
-function toLocalDateTimeValue(isoTimestamp: string): string {
-  const date = new Date(isoTimestamp);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-  const localDate = new Date(
-    date.getTime() - date.getTimezoneOffset() * 60_000,
-  );
-  return localDate.toISOString().slice(0, 16);
 }
 
 function isEventCategory(value: string): value is EventCategory {

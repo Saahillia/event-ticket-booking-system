@@ -1608,7 +1608,7 @@ directly`: expected heading `Welcome back` was absent because every URL
 
 ### P6-01 — Application security hardening
 
-- **Status:** In progress on `feature/phase-6-ci`
+- **Status:** Implemented—unverified on `feature/phase-6-ci`
 - **Outcome:** protect the shipped flows against common web/API risks.
 - **UI:** accessible security feedback, safe rendering, no leaked server
   internals or secrets.
@@ -2023,20 +2023,157 @@ src/http/security-config.spec.ts` passed 6 tests. Assertions verify
 
 ### P6-03 — Accessibility, compatibility, and performance review
 
+- **Status:** In progress on `feature/phase-6-ci`
+- **Outcome:** make discovery, sign-up, and event administration clear and
+  trustworthy across supported devices while improving accessibility.
+- **UI:** give Create account and Admin portal visible actions; route admins to
+  their portal after login; refresh login/register hierarchy, event discovery,
+  empty/error/loading states, and footer; show event times and calendar filters
+  in India Standard Time (IST); preserve keyboard/focus, labels, contrast,
+  zoom/reflow, error announcements, and reduced-motion behavior.
+- **API/data:** keep existing public event, registration/login, and protected
+  event mutation contracts. Verify admin event creation and INR price behavior
+  through the current API tests. No schema/data migration or new API field in
+  this card.
+- **Security:** admin link is navigation only; backend role checks remain the
+  authorization boundary. Registration remains attendee-only. Do not expose
+  bootstrap credentials, tokens, private user data, or fabricated booking
+  success.
+- **Dependencies:** P5 routes/forms and P6 security controls are present in the
+  current branch. P6-02 audit/PostgreSQL gates remain blocked externally but do
+  not affect this frontend contract slice. Real/demo event seeding and the
+  past-event photo gallery are explicitly deferred to the next card.
+
+#### Execution plan and rationale (2026-12-12; before P6-03 code changes)
+
+- **Scope:** improve the public landing/discovery, login/register pages,
+  navigation, admin entry, event management date entry/display, booking
+  history timestamps, and footer. Use a single explicit `Asia/Kolkata`
+  timezone for event entry, event presentation, history presentation, and
+  date-filter boundaries. Keep persisted/API instants in UTC and prices in
+  exact INR decimal strings. The user explicitly superseded the older
+  browser-local presentation decision; record that change in ADR-002, product
+  scope, and the domain LLD before changing behavior.
+- **Exclusions:** no payment integration, official ticket issuance, account
+  recovery, self-service admin registration, event-image database field,
+  real/past event seed data, or photo gallery in this card. These require no
+  new API contract here and belong to a separate following content card.
+- **Acceptance:** (1) anonymous navigation has visually distinct Sign in,
+  Create account, and Admin portal actions at desktop/mobile widths. (2)
+  Admin portal enters the existing protected route; after a valid ADMIN login,
+  the browser opens `/admin/events`; attendee login still opens discovery.
+  (3) the admin page shows event name, date/time in IST, available inventory,
+  and INR price, and can open Create event with an INR price field. (4) login
+  and registration retain runtime/API validation, loading/error feedback,
+  accessible labels, and session semantics while receiving a cohesive visual
+  redesign. (5) event, admin, and booking-history timestamps render with the
+  `Asia/Kolkata` time zone; filter date boundaries and admin `datetime-local`
+  inputs mean IST calendar time regardless of the viewer's OS zone. (6) the
+  footer has useful navigation/brand content and states “All times IST
+  (UTC+05:30) · Prices INR”, with no browser-local-time claim. (7) loading,
+  empty, error/retry, success, unauthorized, and sold-out states remain
+  accessible and truthful. (8) reduced-motion and narrow viewport layouts
+  remain usable.
+- **Architecture/data flow:** React routes -> existing API clients -> current
+  Nest auth/events/bookings APIs -> PostgreSQL. No data contract changes. A
+  small timezone utility converts validated IST wall-clock/date inputs to UTC
+  instants at the UI boundary; the server continues validating and storing
+  explicit UTC instants. Formatter instances explicitly use
+  `timeZone: 'Asia/Kolkata'`.
+- **Security review:** protected assets are admin capabilities, attendee
+  credentials/sessions, booking records, and ticket inventory. Entry points
+  are public auth/discovery routes and `/admin/events`. Threats include
+  confusing public users into believing they have admin access, accidental
+  privilege claims, lost credentials on visual refactor, unsafe event text,
+  stale session data, incorrect timezone conversion, and false success. Keep
+  backend guards/DTOs unchanged, use the current session token only, render
+  server strings as text, keep explicit API error states, and test conversion
+  across browser time zones.
+- **Tests/TDD:** add focused failing tests first for prominent links/admin
+  redirect, fixed-zone rendering/filter boundaries, and admin date conversion;
+  run them against the current implementation for behavioral Red, implement,
+  rerun the same tests for Green, then refactor. Verify event create route/API
+  tests including price shape, plus frontend suite, lint, typecheck/build, and
+  `git diff --check`. No browser automation tool is available in this session;
+  do not claim a real browser/device visual review. No PostgreSQL claim is
+  made for the admin form/API mocks.
+- **Affected files/layers:** frontend `AppNavigation`, `AuthPage`,
+  `EventDiscoveryPage`, `AdminEventsPage`, `MyBookingsPage`, `EventForm`,
+  timezone/date utility and tests; ADR-002, product scope, domain LLD, learning
+  note, implementation plan/current status. Backend event/auth contracts and
+  schema/migrations are not changed in this slice.
+- **Alternatives/trade-offs:** retain browser-local time (rejected by the
+  owner's latest direction); adding venue-specific timezones is broader than
+  the current one-country UI and is not needed for the explicit India-only
+  display requirement. Keep one shared login form instead of a second admin
+  authentication path; the Admin portal link improves discovery without
+  changing authorization. Use existing API operations rather than adding a
+  parallel admin mock flow.
+- **Risks/rollback:** DST does not affect Asia/Kolkata currently, but conversion
+  must use an explicit fixed `+05:30` offset and strict calendar validation.
+  Revert timezone utility/formatter setting and ADR update to restore the old
+  browser-local policy; no data migration is needed because UTC instants do not
+  change. Visual components can be reverted independently without touching
+  stored events or sessions.
+- **Documentation:** explain why IST is fixed, how form/filter values map to
+  UTC, the distinction between Admin portal visibility and server permission,
+  and how to verify create-event/INR. Add beginner examples and practice
+  questions to the selected learning note before calling the card complete.
+- **Security review evidence:** Admin navigation remains public, while the
+  existing `/admin/events` API calls use the current bearer token and server
+  role guard (verified in HTTP tests); attendee registration remains the only
+  public registration role. UI strings render as text, price remains an INR
+  decimal string, and no credential/session persistence was added. Request
+  limits and backend DTO bounds are unchanged. No new persistence or
+  transaction behavior is claimed. Manual keyboard/contrast/reflow review is
+  still open, so this card is not marked Verified.
+- **Changed files:** `frontend/src/india-time.ts`, `AppFooter.tsx`,
+  `AppNavigation.tsx`, auth page/forms/password field, event discovery/admin
+  pages and form/date-range utility, booking history page, their focused tests,
+  `frontend/src/index.css`, ADR-002, product scope, domain LLD, this plan,
+  `docs/learning/09-india-time-and-admin-entry.md`, and current status.
+- **TDD evidence:** Before production edits, ran
+  `TZ=UTC pnpm --filter frontend exec vitest run src/App.test.tsx src/events/date-range.test.ts src/events/EventForm.test.tsx src/events/AdminEventsPage.test.tsx src/bookings/MyBookingsPage.test.tsx`.
+  Red was behavioral: 8 expected behaviors failed, including browser-local
+  event time, missing entry links/redirect, browser-local date bounds, and
+  form conversion. After implementation and assertion refinement, the same
+  focused tests passed: 5 files, 45 tests. The intermediate correction of
+  duplicate header/footer link queries and the invalid-calendar error is part
+  of test refinement, not claimed as a separate production behavior cycle.
+- **Verification:** the focused test command above (with `--reporter=dot`)
+  passed 5 files/45 tests under `TZ=UTC`; `pnpm --filter frontend test -- --reporter=dot`
+  passed 18 files/86 tests; `pnpm --filter frontend typecheck`,
+  `pnpm --filter frontend lint`, and `pnpm --filter frontend build` passed.
+  `pnpm --filter backend exec vitest run --config ./vitest.config.e2e.ts test/events.e2e-spec.ts`
+  passed 1 file/17 tests, including admin create, attendee denial, and exact
+  decimal-string price behavior through the HTTP test boundary. It uses an
+  in-memory persistence double; PostgreSQL create persistence was not verified.
+  No manual browser/device review was available. Red-Green commit chronology is
+  being recorded in separate commits; this worktree is not pushed.
+
+### P6-04 — Curated event listings and past-event gallery
+
 - **Status:** Not started
-- **Outcome:** reliable, understandable use across supported devices and
-  assistive technology.
-- **UI:** target WCAG 2.2 AA for user-facing flows; keyboard/focus, labels,
-  contrast, zoom/reflow, error announcements, touch target and screen-reader
-  review; responsive design at agreed viewport sizes.
-- **API/data:** bound/paginate collection queries; profile realistic search
-  queries and indexes; set numeric latency/capacity targets only after usage
-  assumptions are documented.
-- **Security:** avoid accessibility controls that reveal private data; preserve
-  safe error content and session boundaries.
-- **Verification/done:** automated checks plus manual keyboard/screen-reader
-  review; report pages/viewports/tools and known limitations; no claim of full
-  standards conformance from an automated scan alone.
+- **Outcome:** prevent an empty discovery page and give attendees a concrete,
+  visually rich catalog across event categories.
+- **Scope:** add 5–8 accurately sourced events taking place in India to the
+  existing event catalog and a separate past-event showcase with licensed,
+  attributed photographs. Preserve the current API schema and booking flow.
+- **Product truth:** event names/dates/venues must match primary or reliable
+  sources. Because this platform is not an organizer/ticket-provider API, any
+  seeded inventory and INR price are clearly labeled as demonstration
+  reservations and are not represented as official event tickets or live
+  organizer availability. Past gallery cards are informational and never
+  bookable.
+- **Dependencies/decision:** validate event facts and image licenses before
+  adding assets; use the existing category allowlist. No payment integration,
+  external booking, or fabricated social proof. The content can be local seed
+  data only if it is safe, repeatable, and does not run automatically against
+  production.
+- **Verification:** tests for catalog parsing/seed repeatability and correct
+  public listing/category/date/price presentation; verify image attribution and
+  exact event source links. A live PostgreSQL run remains required to claim
+  seeded persistence; do not claim live inventory or official ticketing.
 
 ### P7-01 — Deployment and live operations
 

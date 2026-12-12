@@ -1,3 +1,5 @@
+import { indiaDateTimeLocalToUtc } from '../india-time'
+
 export function toDateRangeQuery(
   startDate: string,
   endDate: string,
@@ -20,24 +22,16 @@ function localDateBoundary(value: string, endOfDay: boolean): Date {
     throw new Error('Enter a valid calendar date.')
   }
 
-  const [, yearText, monthText, dayText] = match
-  const year = Number(yearText)
-  const month = Number(monthText)
-  const day = Number(dayText)
-  const date = new Date(year, month - 1, day)
-
+  const [, year, month, day] = match
+  const parsed = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
   if (
-    date.getFullYear() !== year ||
-    date.getMonth() !== month - 1 ||
-    date.getDate() !== day
+    parsed.getUTCFullYear() !== Number(year) ||
+    parsed.getUTCMonth() !== Number(month) - 1 ||
+    parsed.getUTCDate() !== Number(day)
   ) {
     throw new Error('Enter a valid calendar date.')
   }
 
-  if (endOfDay) {
-    date.setDate(date.getDate() + 1)
-    date.setMilliseconds(date.getMilliseconds() - 1)
-  }
-
-  return date
+  const start = new Date(indiaDateTimeLocalToUtc(`${value}T00:00`))
+  return endOfDay ? new Date(start.getTime() + 86_400_000 - 1) : start
 }

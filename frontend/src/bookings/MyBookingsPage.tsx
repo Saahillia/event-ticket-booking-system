@@ -3,6 +3,8 @@ import { Link, Navigate } from 'react-router'
 import AppNavigation from '../AppNavigation'
 import { useSession } from '../auth/session-context'
 import { formatTicketPrice } from '../events/event-formatting'
+import { formatIndiaDateTime } from '../india-time'
+import AppFooter from '../AppFooter'
 import {
   cancelMyBooking,
   fetchMyBookings,
@@ -10,11 +12,6 @@ import {
   type BookingHistoryPage,
 } from './booking-history.api'
 
-const dateFormatter = new Intl.DateTimeFormat('en-IN', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  hourCycle: 'h23',
-})
 const MAX_TIMEOUT_MS = 2_147_483_647
 
 export default function MyBookingsPage() {
@@ -178,14 +175,14 @@ export default function MyBookingsPage() {
                         </span>
                       </div>
                       <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-                        <BookingDetail label="Event date" value={dateFormatter.format(new Date(booking.eventStartsAt))} />
+                        <BookingDetail label="Event date" value={formatIndiaDateTime(booking.eventStartsAt)} />
                         <BookingDetail label="Tickets" value={String(booking.ticketCount)} />
                         <BookingDetail label="Booking total" value={formatTicketPrice(booking.totalPrice)} />
-                        <BookingDetail label="Booked on" value={dateFormatter.format(new Date(booking.bookedAt))} />
+                        <BookingDetail label="Booked on" value={formatIndiaDateTime(booking.bookedAt)} />
                       </dl>
                       {booking.status === 'CANCELLED' && booking.cancelledAt && (
                         <p className="mt-4 text-sm text-stone-600">
-                          Cancelled {dateFormatter.format(new Date(booking.cancelledAt))}
+                          Cancelled {formatIndiaDateTime(booking.cancelledAt)}
                         </p>
                       )}
                       {canCancel && (
@@ -226,6 +223,9 @@ export default function MyBookingsPage() {
             </nav>
           )}
         </section>
+      </div>
+      <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <AppFooter />
       </div>
     </main>
   )
