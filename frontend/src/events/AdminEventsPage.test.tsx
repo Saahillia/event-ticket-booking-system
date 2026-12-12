@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { SessionContext } from '../auth/session-context'
 import type { AuthSession } from '../auth/auth.api'
 import AdminEventsPage from './AdminEventsPage'
@@ -27,6 +27,20 @@ const event = {
   availableTickets: 10,
 }
 const eventPage = { data: [event], meta: { total: 1, page: 1, limit: 50, totalPages: 1 } }
+const attendeeSession: AuthSession = {
+  user: {
+    id: '00000000-0000-4000-8000-000000000003',
+    email: 'attendee@example.test',
+    role: 'ATTENDEE',
+  },
+  accessToken: 'attendee-token',
+  expiresAt: Date.now() + 60_000,
+}
+
+function CurrentPath() {
+  const location = useLocation()
+  return <output data-testid="current-path">{location.pathname}</output>
+}
 
 function renderPage(
   endSession = vi.fn(),
@@ -36,14 +50,31 @@ function renderPage(
     <MemoryRouter>
       <SessionContext.Provider value={{ session: activeSession, startSession: vi.fn(), endSession }}>
         <AdminEventsPage />
+        <CurrentPath />
       </SessionContext.Provider>
     </MemoryRouter>,
   )
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  delete (HTMLElement.prototype as unknown as { scrollIntoView?: () => void }).scrollIntoView
+})
 
 describe('AdminEventsPage', () => {
+  it('redirects a signed-in attendee away without loading the admin workspace', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage(vi.fn(), attendeeSession)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('current-path')).toHaveTextContent('/events')
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Create event' })).not.toBeInTheDocument()
+  })
+
   it('loads active upcoming events from the public list endpoint', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(eventPage)))
 
@@ -55,6 +86,84 @@ describe('AdminEventsPage', () => {
       '/api/events?page=1&limit=50',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
+  })
+
+  it('opens the selected event editor in its card, scrolls it into view, and focuses its first field', async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(eventPage)))
+
+    renderPage()
+    const eventList = await screen.findByRole('list', { name: 'Upcoming events to manage' })
+    const eventCard = within(eventList).getByRole('listitem')
+    await user.click(within(eventCard).getByRole('button', { name: 'Edit event' }))
+
+    const eventCodeField = within(eventCard).getByLabelText('Event code')
+    expect(eventCodeField).toHaveFocus()
+    expect(scrollIntoView).toHaveBeenCalled()
+  })
+
+  it('filters the admin event list by name and category', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json(eventPage))
+      .mockResolvedValueOnce(Response.json(eventPage))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+    await user.type(await screen.findByLabelText('Search managed events'), 'music')
+    await user.selectOptions(screen.getByLabelText('Filter managed events by category'), 'CONCERT')
+    await user.click(screen.getByRole('button', { name: 'Apply filters' }))
+
+    await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/events/search?page=1&limit=50&name=music&category=CONCERT',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    ))
+  })
+
+  it('keeps the current admin results visible while a filter refresh is pending', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json(eventPage))
+      .mockReturnValueOnce(new Promise<Response>(() => {}))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Live music' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Search managed events'), 'new')
+    await user.click(screen.getByRole('button', { name: 'Apply filters' }))
+
+    expect(await screen.findByText('Refreshing event list')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Live music' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Upcoming events to manage' })).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('loads and displays archived events in the admin archived-events section', async () => {
+    const user = userEvent.setup()
+    const archivedEventPage = {
+      data: [{ ...event, name: 'Archived music event', archivedAt: '2026-12-11T10:00:00.000Z' }],
+      meta: { total: 1, page: 1, limit: 50, totalPages: 1 },
+    }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json(eventPage))
+      .mockResolvedValueOnce(Response.json(archivedEventPage))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Archived events' }))
+
+    expect(await screen.findByRole('heading', { name: 'Archived music event' })).toBeInTheDocument()
+    expect(screen.getByText(/Archived 11 Dec 2026/)).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/events/archived?page=1&limit=50',
+      expect.objectContaining({ headers: { Authorization: 'Bearer admin-token' }, signal: expect.any(AbortSignal) }),
+    )
+    expect(screen.queryByRole('button', { name: 'Edit event' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add seats' })).not.toBeInTheDocument()
   })
 
   it('creates an event through the API and refreshes server data', async () => {
@@ -87,6 +196,39 @@ describe('AdminEventsPage', () => {
       expect.objectContaining({
         method: 'POST',
         headers: expect.objectContaining({ Authorization: 'Bearer admin-token' }),
+      }),
+    )
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+  })
+
+  it('updates an existing event through the protected API and refreshes it', async () => {
+    const user = userEvent.setup()
+    const updatedEvent = { ...event, name: 'Updated live music' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json(eventPage))
+      .mockResolvedValueOnce(Response.json(updatedEvent))
+      .mockResolvedValueOnce(Response.json({
+        data: [updatedEvent],
+        meta: eventPage.meta,
+      }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Edit event' }))
+    const name = screen.getByLabelText('Event name')
+    await user.clear(name)
+    await user.type(name, updatedEvent.name)
+    await user.click(screen.getByRole('button', { name: 'Save event' }))
+
+    expect(await screen.findByText('Event updated successfully.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: updatedEvent.name })).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/events/event-1',
+      expect.objectContaining({
+        method: 'PUT',
+        headers: expect.objectContaining({ Authorization: 'Bearer admin-token' }),
+        body: expect.stringContaining('Updated live music'),
       }),
     )
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))

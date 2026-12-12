@@ -271,6 +271,46 @@ describe('Event persistence (PostgreSQL integration)', () => {
     expect(firstPage.body.meta.total).toBe(3);
   });
 
+  it('returns only archived events in stable newest-first PostgreSQL pages', async () => {
+    const older = await createEvent('PG-ARCH-PAGE-OLD', '25.00');
+    const newer = await createEvent('PG-ARCH-PAGE-NEW', '30.00');
+    const active = await createEvent('PG-ARCH-PAGE-ACTIVE', '35.00');
+    const olderArchivedAt = new Date(Date.now() - 2_000);
+    const newerArchivedAt = new Date(Date.now() - 1_000);
+
+    await prisma!.event.update({
+      where: { id: older.id },
+      data: { isArchived: true, archivedAt: olderArchivedAt },
+    });
+    await prisma!.event.update({
+      where: { id: newer.id },
+      data: { isArchived: true, archivedAt: newerArchivedAt },
+    });
+
+    const firstPage = await request(app!.getHttpServer())
+      .get('/api/events/archived')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .query({ page: 1, limit: 1 })
+      .expect(200);
+    const secondPage = await request(app!.getHttpServer())
+      .get('/api/events/archived')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .query({ page: 2, limit: 1 })
+      .expect(200);
+
+    expect(firstPage.body).toMatchObject({
+      data: [{ id: newer.id, archivedAt: newerArchivedAt.toISOString() }],
+      meta: { total: 2, page: 1, limit: 1, totalPages: 2 },
+    });
+    expect(secondPage.body).toMatchObject({
+      data: [{ id: older.id, archivedAt: olderArchivedAt.toISOString() }],
+      meta: { total: 2, page: 2, limit: 1, totalPages: 2 },
+    });
+    expect(firstPage.body.data[0]).not.toHaveProperty('isArchived');
+    expect(firstPage.body.data[0]).not.toHaveProperty('userId');
+    expect(firstPage.body.data.some((event: { id: string }) => event.id === active.id)).toBe(false);
+  });
+
   it('archives an event without deleting a booking that references it', async () => {
     const created = await createEvent('PG-ARCHIVE-1', '25.00');
     const user = await prisma!.user.create({

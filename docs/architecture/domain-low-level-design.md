@@ -465,6 +465,25 @@ with `Retry-After`. The current in-memory store is single-process only.
   }
   ```
 
+#### `GET /api/events/archived`
+- **Access:** Protected (`ADMIN` only); the backend route guard is the security
+  boundary.
+- **Result set:** All archived events, including events whose start time is in
+  the past. It does not include active events. Archive is a soft lifecycle
+  state: records and booking references remain stored, while public discovery,
+  booking, editing, and inventory changes are unavailable.
+- **Query Parameters:** `page` (integer, default 1, range 1–10,000) and
+  `limit` (integer, default 20, range 1–50), using the shared bounded
+  `EventPaginationQueryDto`.
+- **Ordering:** `archivedAt` descending, then `id` ascending for stable pages.
+- **Response (200 OK):** The standard paginated event summary plus
+  `archivedAt` (ISO timestamp) per item. Internal `isArchived` and booking
+  owner data are not serialized.
+- **Errors:** `400` for invalid pagination; `401` for missing/invalid token;
+  `403` for non-admin callers; `429` when the route limit is reached.
+- **Mutation behavior:** Read only. There is no restore or permanent-delete
+  action in this API. The admin UI labels these as archived history.
+
 #### `POST /api/events/:id/add-seats`
 - **Access:** Protected (`ADMIN` only)
 - **Lifecycle:** Only future, non-archived events can receive inventory.

@@ -12,6 +12,8 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 const originalJwtSecret = process.env.JWT_SECRET;
 const originalBookingRateLimit = process.env.BOOKING_RATE_LIMIT;
 const originalBookingRateTtl = process.env.BOOKING_RATE_TTL_MS;
+const originalHistoryRateLimit = process.env.BOOKING_HISTORY_RATE_LIMIT;
+const originalHistoryRateTtl = process.env.BOOKING_HISTORY_RATE_TTL_MS;
 
 describe('Booking persistence (PostgreSQL integration)', () => {
   let app: INestApplication<App> | undefined;
@@ -45,6 +47,8 @@ describe('Booking persistence (PostgreSQL integration)', () => {
       'p4-bookings-integration-secret-more-than-32-bytes';
     process.env.BOOKING_RATE_LIMIT = '100';
     process.env.BOOKING_RATE_TTL_MS = '900000';
+    process.env.BOOKING_HISTORY_RATE_LIMIT = '100';
+    process.env.BOOKING_HISTORY_RATE_TTL_MS = '900000';
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -84,6 +88,8 @@ describe('Booking persistence (PostgreSQL integration)', () => {
     restoreEnvironment('JWT_SECRET', originalJwtSecret);
     restoreEnvironment('BOOKING_RATE_LIMIT', originalBookingRateLimit);
     restoreEnvironment('BOOKING_RATE_TTL_MS', originalBookingRateTtl);
+    restoreEnvironment('BOOKING_HISTORY_RATE_LIMIT', originalHistoryRateLimit);
+    restoreEnvironment('BOOKING_HISTORY_RATE_TTL_MS', originalHistoryRateTtl);
   });
 
   it('reserves inventory and preserves the exact booking-time price', async () => {
@@ -187,6 +193,99 @@ describe('Booking persistence (PostgreSQL integration)', () => {
     }
   });
 
+  it('paginates only the caller’s history with stable newest-first ordering', async () => {
+    const owner = await createAttendee();
+    const other = await createAttendee();
+    const olderEvent = await createEvent({ name: 'Older booking event' });
+    const newerEvent = await createEvent({ name: 'Newer booking event' });
+    const otherEvent = await createEvent({ name: 'Other attendee event' });
+
+    const olderBooking = await book(olderEvent.id, owner.token, 1).expect(201);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const newerBooking = await book(newerEvent.id, owner.token, 2).expect(201);
+    const otherBooking = await book(otherEvent.id, other.token, 3).expect(201);
+    bookingIds.push(
+      olderBooking.body.id as string,
+      newerBooking.body.id as string,
+      otherBooking.body.id as string,
+    );
+
+    const firstPage = await request(app!.getHttpServer())
+      .get('/api/bookings/me?page=1&limit=1')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    const secondPage = await request(app!.getHttpServer())
+      .get('/api/bookings/me?page=2&limit=1')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+
+    expect(firstPage.body.data).toHaveLength(1);
+    expect(firstPage.body.data[0]).toMatchObject({
+      eventId: newerEvent.id,
+      ticketCount: 2,
+      unitPriceAtBooking: '20.00',
+      totalPrice: '40.00',
+      status: 'CONFIRMED',
+    });
+    expect(firstPage.body.meta).toEqual({
+      total: 2,
+      page: 1,
+      limit: 1,
+      totalPages: 2,
+    });
+    expect(secondPage.body.data[0].eventId).toBe(olderEvent.id);
+    expect(JSON.stringify(firstPage.body)).not.toContain(otherEvent.id);
+  });
+
+  it('allows only one concurrent cancellation and restores inventory once', async () => {
+    const event = await createEvent({ availableTickets: 3 });
+    const attendee = await createAttendee();
+    const booked = await book(event.id, attendee.token, 2).expect(201);
+    const bookingId = booked.body.id as string;
+    bookingIds.push(bookingId);
+
+    const responses = await Promise.all([
+      request(app!.getHttpServer())
+        .post(`/api/bookings/${bookingId}/cancel`)
+        .set('Authorization', `Bearer ${attendee.token}`),
+      request(app!.getHttpServer())
+        .post(`/api/bookings/${bookingId}/cancel`)
+        .set('Authorization', `Bearer ${attendee.token}`),
+    ]);
+
+    expect(
+      responses.map(({ status }) => status).sort((left, right) => left - right),
+    ).toEqual([200, 400]);
+    expect(
+      (await prisma!.event.findUniqueOrThrow({ where: { id: event.id } }))
+        .availableTickets,
+    ).toBe(3);
+    expect(
+      await prisma!.booking.count({
+        where: { id: bookingId, status: 'CANCELLED' },
+      }),
+    ).toBe(1);
+  });
+
+  it('returns a generic not-found response for another attendee booking', async () => {
+    const event = await createEvent();
+    const owner = await createAttendee();
+    const other = await createAttendee();
+    const booked = await book(event.id, owner.token, 1).expect(201);
+    const bookingId = booked.body.id as string;
+    bookingIds.push(bookingId);
+
+    await request(app!.getHttpServer())
+      .post(`/api/bookings/${bookingId}/cancel`)
+      .set('Authorization', `Bearer ${other.token}`)
+      .expect(404, { statusCode: 404, message: 'Booking not found.', error: 'Not Found' });
+
+    expect(
+      (await prisma!.event.findUniqueOrThrow({ where: { id: event.id } }))
+        .availableTickets,
+    ).toBe(4);
+  });
+
   async function createAttendee() {
     const user = await prisma!.user.create({
       data: {
@@ -210,6 +309,7 @@ describe('Booking persistence (PostgreSQL integration)', () => {
       availableTickets: number;
       startsAt: Date;
       isArchived: boolean;
+      name: string;
     }> = {},
   ) {
     const event = await prisma!.event.create({

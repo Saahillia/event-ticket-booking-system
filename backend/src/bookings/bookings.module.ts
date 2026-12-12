@@ -3,6 +3,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from '../auth/auth.module.js';
 import { getBookingRateLimitConfig } from './bookings-rate-limit.config.js';
 import { BookingsService } from './bookings.service.js';
+import { BookingsController } from './bookings.controller.js';
 import { EventBookingsController } from './event-bookings.controller.js';
 
 @Module({
@@ -18,7 +19,7 @@ import { EventBookingsController } from './event-bookings.controller.js';
       },
     }),
   ],
-  controllers: [EventBookingsController],
+  controllers: [EventBookingsController, BookingsController],
   providers: [BookingsService],
 })
 export class BookingsModule {}

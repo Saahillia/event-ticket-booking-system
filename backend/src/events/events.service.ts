@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  InternalServerErrorException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -43,6 +44,15 @@ export interface EventPageResponseDto {
     limit: number;
     totalPages: number;
   };
+}
+
+export interface ArchivedEventResponseDto extends EventResponseDto {
+  archivedAt: string;
+}
+
+export interface ArchivedEventPageResponseDto {
+  data: ArchivedEventResponseDto[];
+  meta: EventPageResponseDto['meta'];
 }
 
 interface EventSearchFilters {
@@ -125,6 +135,31 @@ export class EventsService {
     }
 
     return this.findUpcomingPage(query, where);
+  }
+
+  async listArchived(
+    query: EventPaginationQueryDto,
+  ): Promise<ArchivedEventPageResponseDto> {
+    const where: Prisma.EventWhereInput = { isArchived: true };
+    const [events, total] = await Promise.all([
+      this.prisma.event.findMany({
+        where,
+        orderBy: [{ archivedAt: 'desc' }, { id: 'asc' }],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
+      this.prisma.event.count({ where }),
+    ]);
+
+    return {
+      data: events.map(toArchivedEventResponse),
+      meta: {
+        total,
+        page: query.page,
+        limit: query.limit,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
   }
 
   async create(dto: CreateEventDto): Promise<EventResponseDto> {
@@ -306,6 +341,19 @@ function toEventResponse(event: Event): EventResponseDto {
     startsAt: event.startsAt.toISOString(),
     ticketPrice: event.ticketPrice.toFixed(2),
     availableTickets: event.availableTickets,
+  };
+}
+
+function toArchivedEventResponse(event: Event): ArchivedEventResponseDto {
+  if (!event.archivedAt) {
+    throw new InternalServerErrorException(
+      'Archived event is missing its archive timestamp.',
+    );
+  }
+
+  return {
+    ...toEventResponse(event),
+    archivedAt: event.archivedAt.toISOString(),
   };
 }
 

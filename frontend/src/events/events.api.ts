@@ -41,6 +41,15 @@ export interface EventPage {
   }
 }
 
+export interface ArchivedEventSummary extends EventSummary {
+  archivedAt: string
+}
+
+export interface ArchivedEventPage {
+  data: ArchivedEventSummary[]
+  meta: EventPage['meta']
+}
+
 const CATEGORY_SET = new Set<string>(EVENT_CATEGORIES)
 const TICKET_PRICE_PATTERN = /^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/
 

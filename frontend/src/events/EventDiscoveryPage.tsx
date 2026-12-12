@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import {
   EVENT_CATEGORIES,
   fetchEvents,
@@ -6,103 +7,117 @@ import {
   type EventPage,
   type EventSearchCriteria,
   type EventSummary,
-} from './events.api'
-import { toDateRangeQuery } from './date-range'
-import { formatTicketPrice } from './event-formatting'
-import AppNavigation from '../AppNavigation'
-import { useSession } from '../auth/session-context'
-import BookTicketsForm from '../bookings/BookTicketsForm'
-import { formatIndiaDateTime } from '../india-time'
-import AppFooter from '../AppFooter'
+} from "./events.api";
+import { toDateRangeQuery } from "./date-range";
+import { formatTicketPrice } from "./event-formatting";
+import AppNavigation from "../AppNavigation";
+import { useSession } from "../auth/session-context";
+import BookTicketsForm from "../bookings/BookTicketsForm";
+import { formatIndiaDateTime } from "../india-time";
+import AppFooter from "../AppFooter";
+import { CURATED_EVENT_DETAILS, isDemoEvent } from "./curated-events";
+import PastEventsShowcase from "./PastEventsShowcase";
 
-const PAGE_SIZE = 20
-const PRICE_PATTERN = /^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/
+const PAGE_SIZE = 20;
+const PRICE_PATTERN = /^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/;
 interface EventFilters {
-  name: string
-  venue: string
-  category: EventCategory | ''
-  startDate: string
-  endDate: string
-  minPrice: string
-  maxPrice: string
+  name: string;
+  venue: string;
+  category: EventCategory | "";
+  startDate: string;
+  endDate: string;
+  minPrice: string;
+  maxPrice: string;
 }
 
 const EMPTY_FILTERS: EventFilters = {
-  name: '',
-  venue: '',
-  category: '',
-  startDate: '',
-  endDate: '',
-  minPrice: '',
-  maxPrice: '',
-}
+  name: "",
+  venue: "",
+  category: "",
+  startDate: "",
+  endDate: "",
+  minPrice: "",
+  maxPrice: "",
+};
+
+const QUICK_CATEGORIES: ReadonlyArray<{
+  value: EventCategory | "";
+  label: string;
+}> = [
+  { value: "", label: "All events" },
+  { value: "CONCERT", label: "Music & concerts" },
+  { value: "CONFERENCE", label: "Tech & conferences" },
+  { value: "SPORTS", label: "Sports" },
+  { value: "THEATRE", label: "Theatre & comedy" },
+  { value: "OTHER", label: "Culture & more" },
+];
 
 export default function EventDiscoveryPage() {
-  const { session, endSession } = useSession()
-  const [filters, setFilters] = useState<EventFilters>(EMPTY_FILTERS)
+  const { session, endSession } = useSession();
+  const [filters, setFilters] = useState<EventFilters>(EMPTY_FILTERS);
   const [query, setQuery] = useState<EventSearchCriteria>({
     page: 1,
     limit: PAGE_SIZE,
-  })
-  const [eventsPage, setEventsPage] = useState<EventPage>()
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string>()
-  const [formError, setFormError] = useState<string>()
-  const [retryCount, setRetryCount] = useState(0)
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  });
+  const [eventsPage, setEventsPage] = useState<EventPage>();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string>();
+  const [formError, setFormError] = useState<string>();
+  const [retryCount, setRetryCount] = useState(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
-    const controller = new AbortController()
-    let active = true
+    const controller = new AbortController();
+    let active = true;
 
     fetchEvents(query, controller.signal)
       .then((response) => {
         if (active) {
-          setEventsPage(response)
+          setEventsPage(response);
         }
       })
       .catch((requestError: unknown) => {
         if (!active || isAbortError(requestError)) {
-          return
+          return;
         }
         setError(
           requestError instanceof Error
             ? requestError.message
-            : 'Unable to load events. Please try again.',
-        )
+            : "Unable to load events. Please try again.",
+        );
       })
       .finally(() => {
         if (active) {
-          setLoading(false)
+          setLoading(false);
         }
-      })
+      });
 
     return () => {
-      active = false
-      controller.abort()
-    }
-  }, [query, retryCount])
+      active = false;
+      controller.abort();
+    };
+  }, [query, retryCount]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError(undefined)
-    setFormError(undefined)
+    event.preventDefault();
+    setError(undefined);
+    setFormError(undefined);
 
     if (
       filters.startDate &&
       filters.endDate &&
       filters.startDate > filters.endDate
     ) {
-      setFormError('Start date must not be after end date.')
-      return
+      setFormError("Start date must not be after end date.");
+      return;
     }
 
     if (
       (filters.minPrice && !PRICE_PATTERN.test(filters.minPrice)) ||
       (filters.maxPrice && !PRICE_PATTERN.test(filters.maxPrice))
     ) {
-      setFormError('Enter prices using up to two decimal places.')
-      return
+      setFormError("Enter prices using up to two decimal places.");
+      return;
     }
 
     if (
@@ -110,13 +125,13 @@ export default function EventDiscoveryPage() {
       filters.maxPrice &&
       Number(filters.minPrice) > Number(filters.maxPrice)
     ) {
-      setFormError('Minimum price must not exceed maximum price.')
-      return
+      setFormError("Minimum price must not exceed maximum price.");
+      return;
     }
 
     try {
-      const dateRange = toDateRangeQuery(filters.startDate, filters.endDate)
-      setLoading(true)
+      const dateRange = toDateRangeQuery(filters.startDate, filters.endDate);
+      setLoading(true);
       setQuery({
         page: 1,
         limit: PAGE_SIZE,
@@ -126,41 +141,52 @@ export default function EventDiscoveryPage() {
         ...dateRange,
         minPrice: filters.minPrice || undefined,
         maxPrice: filters.maxPrice || undefined,
-      })
+      });
     } catch (validationError) {
       setFormError(
         validationError instanceof Error
           ? validationError.message
-          : 'Enter a valid calendar date.',
-      )
+          : "Enter a valid calendar date.",
+      );
     }
   }
 
   function clearFilters() {
-    setFilters(EMPTY_FILTERS)
-    setError(undefined)
-    setFormError(undefined)
-    setLoading(true)
-    setQuery({ page: 1, limit: PAGE_SIZE })
+    setFilters(EMPTY_FILTERS);
+    setError(undefined);
+    setFormError(undefined);
+    setLoading(true);
+    setQuery({ page: 1, limit: PAGE_SIZE });
+  }
+
+  function selectCategory(category: EventCategory | "") {
+    setFilters((current) => ({ ...current, category }));
+    setError(undefined);
+    setLoading(true);
+    setQuery((current) => ({
+      ...current,
+      page: 1,
+      category: category || undefined,
+    }));
   }
 
   function changePage(page: number) {
-    setError(undefined)
-    setLoading(true)
-    setQuery((current) => ({ ...current, page }))
+    setError(undefined);
+    setLoading(true);
+    setQuery((current) => ({ ...current, page }));
   }
 
   function retryRequest() {
-    setError(undefined)
-    setLoading(true)
-    setRetryCount((count) => count + 1)
+    setError(undefined);
+    setLoading(true);
+    setRetryCount((count) => count + 1);
   }
 
   function updateFilter<Key extends keyof EventFilters>(
     key: Key,
     value: EventFilters[Key],
   ) {
-    setFilters((current) => ({ ...current, [key]: value }))
+    setFilters((current) => ({ ...current, [key]: value }));
   }
 
   return (
@@ -189,7 +215,7 @@ export default function EventDiscoveryPage() {
                 className="max-w-xl text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl"
                 id="page-title"
               >
-                Find your next{' '}
+                Find your next{" "}
                 <span className="block font-serif font-medium italic text-amber-200">
                   great experience.
                 </span>
@@ -205,6 +231,14 @@ export default function EventDiscoveryPage() {
                 Browse upcoming events
                 <span aria-hidden="true">→</span>
               </a>
+              {!session && (
+              <Link
+                className="ml-3 mt-8 inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-100"
+                to="/login"
+              >
+                <span aria-hidden="true">✳</span> Admin sign in
+              </Link>
+              )}
             </div>
             <div
               aria-hidden="true"
@@ -276,11 +310,53 @@ export default function EventDiscoveryPage() {
             </div>
             {eventsPage && !loading && !error && (
               <p className="rounded-full border border-emerald-950/10 bg-white/75 px-4 py-2 text-sm font-semibold text-emerald-950 shadow-sm">
-                {eventsPage.meta.total}{' '}
-                {eventsPage.meta.total === 1 ? 'event' : 'events'} found
+                {eventsPage.meta.total}{" "}
+                {eventsPage.meta.total === 1 ? "event" : "events"} found
               </p>
             )}
           </div>
+
+          <div
+            aria-label="Filter events by category"
+            className="mb-5 flex gap-2 overflow-x-auto pb-2 sm:flex-wrap"
+            role="group"
+          >
+            {QUICK_CATEGORIES.map(({ value, label }) => (
+              <button
+                aria-pressed={filters.category === value}
+                className={`shrink-0 rounded-full border px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 ${
+                  filters.category === value
+                    ? "border-emerald-950 bg-emerald-950 text-white shadow-md shadow-emerald-950/15"
+                    : "border-emerald-950/10 bg-white/80 text-emerald-950 hover:border-emerald-900/30 hover:bg-white"
+                }`}
+                key={value || "all"}
+                onClick={() => selectCategory(value)}
+                type="button"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {filters.category === "OTHER" && (
+            <section
+              aria-labelledby="other-category-title"
+              className="mb-6 rounded-2xl border border-amber-900/10 bg-amber-50/80 p-5 sm:p-6"
+              role="region"
+            >
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-900">
+                Outside the usual categories
+              </p>
+              <h3 className="mt-1 text-xl font-semibold text-stone-950" id="other-category-title">
+                About culture and other events
+              </h3>
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-700">
+                “Other” includes experiences that do not fit music, conferences,
+                sports, or theatre—such as literature festivals and book fairs,
+                art and design events, and cultural or community gatherings.
+              </p>
+            </section>
+          )}
 
           <button
             aria-controls="event-filters"
@@ -293,7 +369,7 @@ export default function EventDiscoveryPage() {
             <span
               aria-hidden="true"
               className={`text-lg leading-none transition-transform duration-200 motion-reduce:transition-none ${
-                filtersOpen ? 'rotate-180' : ''
+                filtersOpen ? "rotate-180" : ""
               }`}
             >
               ↓
@@ -325,7 +401,7 @@ export default function EventDiscoveryPage() {
                   autoComplete="off"
                   className="rounded-xl border border-stone-300/90 bg-white/90 px-3.5 py-3 font-normal outline-none transition placeholder:text-stone-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10"
                   maxLength={100}
-                  onChange={(event) => updateFilter('name', event.target.value)}
+                  onChange={(event) => updateFilter("name", event.target.value)}
                   placeholder="e.g. live music"
                   value={filters.name}
                 />
@@ -337,7 +413,7 @@ export default function EventDiscoveryPage() {
                   className="rounded-xl border border-stone-300/90 bg-white/90 px-3.5 py-3 font-normal outline-none transition placeholder:text-stone-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10"
                   maxLength={100}
                   onChange={(event) =>
-                    updateFilter('venue', event.target.value)
+                    updateFilter("venue", event.target.value)
                   }
                   placeholder="City or venue"
                   value={filters.venue}
@@ -348,11 +424,11 @@ export default function EventDiscoveryPage() {
                 <select
                   className="rounded-xl border border-stone-300/90 bg-white/90 px-3.5 py-3 font-normal outline-none transition focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10"
                   onChange={(event) => {
-                    const category = event.target.value
+                    const category = event.target.value;
                     updateFilter(
-                      'category',
-                      isEventCategory(category) ? category : '',
-                    )
+                      "category",
+                      isEventCategory(category) ? category : "",
+                    );
                   }}
                   value={filters.category}
                 >
@@ -370,7 +446,7 @@ export default function EventDiscoveryPage() {
                   <input
                     className="min-w-0 rounded-xl border border-stone-300/90 bg-white/90 px-3 py-3 font-normal outline-none transition focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10"
                     onChange={(event) =>
-                      updateFilter('startDate', event.target.value)
+                      updateFilter("startDate", event.target.value)
                     }
                     type="date"
                     value={filters.startDate}
@@ -381,7 +457,7 @@ export default function EventDiscoveryPage() {
                   <input
                     className="min-w-0 rounded-xl border border-stone-300/90 bg-white/90 px-3 py-3 font-normal outline-none transition focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10"
                     onChange={(event) =>
-                      updateFilter('endDate', event.target.value)
+                      updateFilter("endDate", event.target.value)
                     }
                     type="date"
                     value={filters.endDate}
@@ -395,7 +471,7 @@ export default function EventDiscoveryPage() {
                   max="99999999.99"
                   min="0"
                   onChange={(event) =>
-                    updateFilter('minPrice', event.target.value)
+                    updateFilter("minPrice", event.target.value)
                   }
                   placeholder="₹ 0"
                   step="0.01"
@@ -410,7 +486,7 @@ export default function EventDiscoveryPage() {
                   max="99999999.99"
                   min="0"
                   onChange={(event) =>
-                    updateFilter('maxPrice', event.target.value)
+                    updateFilter("maxPrice", event.target.value)
                   }
                   placeholder="No limit"
                   step="0.01"
@@ -443,7 +519,19 @@ export default function EventDiscoveryPage() {
           </form>
 
           <div aria-busy={loading} className="min-h-48">
-            {loading && (
+            <p className="mb-5 rounded-2xl border border-amber-300/70 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
+              <span className="font-bold">Demo reservations:</span> prices and
+              seat counts on this assessment site are sample values for trying
+              the booking flow. They are not official tickets or organizer
+              inventory. Always check the linked event source for current
+              details.
+            </p>
+            {loading && eventsPage && (
+              <p className="mb-4 rounded-xl bg-white/80 px-4 py-3 text-center text-sm font-medium text-stone-600" role="status">
+                Updating events…
+              </p>
+            )}
+            {loading && !eventsPage && (
               <div className="py-6" role="status">
                 <p className="text-center text-sm font-medium text-stone-600">
                   Loading events…
@@ -498,7 +586,7 @@ export default function EventDiscoveryPage() {
               </div>
             )}
 
-            {!loading && !error && eventsPage && eventsPage.data.length > 0 && (
+            {eventsPage && eventsPage.data.length > 0 && (
               <>
                 <div className="grid gap-5 md:grid-cols-2">
                   {eventsPage.data.map((event, index) => (
@@ -506,7 +594,11 @@ export default function EventDiscoveryPage() {
                       event={event}
                       index={index}
                       key={event.id}
-                      accessToken={session?.user.role === 'ATTENDEE' ? session.accessToken : undefined}
+                      accessToken={
+                        session?.user.role === "ATTENDEE"
+                          ? session.accessToken
+                          : undefined
+                      }
                       isAnonymous={!session}
                       onBooked={retryRequest}
                       onUnauthorized={endSession}
@@ -527,7 +619,7 @@ export default function EventDiscoveryPage() {
                       Previous page
                     </button>
                     <span className="text-sm text-stone-600">
-                      Page {eventsPage.meta.page} of{' '}
+                      Page {eventsPage.meta.page} of{" "}
                       {eventsPage.meta.totalPages}
                     </span>
                     <button
@@ -547,10 +639,11 @@ export default function EventDiscoveryPage() {
           </div>
         </section>
 
+        <PastEventsShowcase />
         <AppFooter />
       </div>
     </main>
-  )
+  );
 }
 
 function EventCard({
@@ -561,13 +654,16 @@ function EventCard({
   onBooked,
   onUnauthorized,
 }: {
-  event: EventSummary
-  index: number
-  accessToken?: string
-  isAnonymous: boolean
-  onBooked: () => void
-  onUnauthorized: () => void
+  event: EventSummary;
+  index: number;
+  accessToken?: string;
+  isAnonymous: boolean;
+  onBooked: () => void;
+  onUnauthorized: () => void;
 }) {
+  const details = CURATED_EVENT_DETAILS[event.eventCode];
+  const demoEvent = isDemoEvent(event.eventCode);
+
   return (
     <article
       className="event-card overflow-hidden rounded-3xl border border-stone-200/80 bg-white shadow-sm"
@@ -579,32 +675,53 @@ function EventCard({
       >
         <span className="event-art-orbit absolute -right-5 -top-16 h-48 w-48 rounded-full border border-white/55" />
         <span className="event-art-orbit absolute right-8 -top-8 h-28 w-28 rounded-full border border-white/45" />
-        <span className="relative rounded-full border border-white/50 bg-white/40 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-emerald-950 backdrop-blur-sm">
-          {formatCategory(event.category)}
+        <span className="relative rounded-full border border-white/70 bg-white/90 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-emerald-950">
+          {details?.categoryLabel ?? formatCategory(event.category)}
         </span>
       </div>
       <div className="flex min-h-56 flex-col justify-between p-5 sm:p-6">
         <div>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
-              Event code · {event.eventCode}
-            </p>
             <time
               className="text-sm font-semibold text-emerald-900"
               dateTime={event.startsAt}
+              title={
+                details
+                  ? "Date shown in India Standard Time; check the event source for session times."
+                  : undefined
+              }
             >
-              {formatIndiaDateTime(event.startsAt)}
+              {details?.dateLabel ?? formatIndiaDateTime(event.startsAt)}
             </time>
           </div>
           <h3 className="text-xl font-semibold tracking-tight text-stone-950 sm:text-2xl">
             {event.name}
           </h3>
           <p className="mt-2 text-sm text-stone-600">{event.venue}</p>
+          {details && (
+            <>
+              <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-stone-500">
+                {details.city} · date shown in IST
+              </p>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-stone-600">
+                {details.summary}
+              </p>
+              <a
+                aria-label="Official event details"
+                className="mt-3 inline-flex text-sm font-semibold text-emerald-900 underline decoration-emerald-900/30 underline-offset-4 hover:decoration-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+                href={details.sourceUrl}
+                rel="noreferrer"
+                target="_blank"
+              >
+                {details.sourceLabel} · event details ↗
+              </a>
+            </>
+          )}
         </div>
         <div className="mt-6 flex flex-wrap items-end justify-between gap-3 border-t border-stone-200/80 pt-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
-              Ticket price
+              {demoEvent ? "Demo reservation price" : "Ticket price"}
             </p>
             <p className="mt-1 text-xl font-bold text-emerald-950">
               {formatTicketPrice(event.ticketPrice)}
@@ -613,17 +730,25 @@ function EventCard({
           <p
             className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
               event.availableTickets === 0
-                ? 'bg-stone-100 text-stone-600'
-                : 'bg-emerald-50 text-emerald-900'
+                ? "bg-stone-100 text-stone-600"
+                : "bg-emerald-50 text-emerald-900"
             }`}
           >
             {event.availableTickets === 0
-              ? 'Sold out'
-              : `${event.availableTickets} ${
-                  event.availableTickets === 1 ? 'ticket' : 'tickets'
-                } available`}
+              ? "Sold out"
+              : demoEvent
+                ? `${event.availableTickets} demo seats available`
+                : `${event.availableTickets} ${
+                    event.availableTickets === 1 ? "ticket" : "tickets"
+                  } available`}
           </p>
         </div>
+        {demoEvent && (
+          <p className="mt-3 text-xs leading-5 text-stone-500">
+            Sample price and inventory only · not official tickets or organizer
+            inventory.
+          </p>
+        )}
         {accessToken ? (
           <div className="mt-5">
             <BookTicketsForm
@@ -645,17 +770,17 @@ function EventCard({
         ) : null}
       </div>
     </article>
-  )
+  );
 }
 
 function formatCategory(category: EventCategory): string {
-  return category.charAt(0) + category.slice(1).toLowerCase()
+  return category.charAt(0) + category.slice(1).toLowerCase();
 }
 
 function isAbortError(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError'
+  return error instanceof DOMException && error.name === "AbortError";
 }
 
 function isEventCategory(value: string): value is EventCategory {
-  return EVENT_CATEGORIES.some((category) => category === value)
+  return EVENT_CATEGORIES.some((category) => category === value);
 }

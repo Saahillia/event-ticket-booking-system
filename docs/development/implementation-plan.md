@@ -115,17 +115,17 @@ implementation and the test evidence cited in each card. “Partial” means
 foundation or documentation exists but the phase's product acceptance criteria
 are not satisfied.
 
-| Phase                                           | Current status             | Evidence / remaining work                                                                                                                                                                                                                                                                                              |
-| ----------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0. Product, repository, and design readiness    | **Partial**                | Assessment/scope/HLD/security docs, Domain LLD/API specs, and workspace exist. P0-02 clean-checkout setup has not been verified from a fresh clone, and P0-04 licensing/visibility remains blocked.                                                                                                                    |
-| 1. Persistence and test foundation              | **Verified**               | P1 migration and guarded test harness are committed on `main` and in the P4/P5 branch ancestry. The former `/tmp` P1 worktree path is absent.                                                                                                                                                                          |
-| 2. Authentication, identity, and abuse controls | **Verified**               | P2-01 PostgreSQL-backed authentication and P2-02 auth-route abuse controls are verified on `feature/phase-2-auth-abuse-controls`. P3-01/P3-02 event limits are verified; P4 policy and production multi-instance storage remain.                                                                                       |
-| 3. Events API and discovery                     | **Verified**               | P3-01 administrator mutation API and standalone form components, and P3-02 public listing/search with the owner-reviewed discovery page, are verified on `feature/phase-3-events`.                                                                                                                                     |
-| 4. Booking transaction and attendee booking     | **Partial**                | P4-01 booking behavior and historical PostgreSQL concurrency evidence exist, but its TDD chronology is unverified. P4-02 history/cancellation is unimplemented and API details remain open.                                                                                                                            |
-| 5. Frontend journeys and accessibility          | **Implemented—unverified** | P5-01 through P5-03 are committed on `feature/phase-5-frontend` (`a088374`), pushed to origin, and frontend lint/typecheck/build plus 84 tests pass. P4-02 backend code remains in the separate Phase 4 worktree; no combined history/cancellation API journey was verified, and TDD commit chronology is incomplete.  |
-| 6. Hardening, CI, and release readiness         | **In progress**            | P6-01 is Partial: API headers/CORS, safe errors/logs/request IDs, request receive timeouts, and an OWASP evidence map are implemented; deployment/DB controls and P4-02 integration remain open. P6-02 remains Partial: high Prisma-transitive audit finding, unavailable local PostgreSQL, and no remote Actions run. |
-| 7. Deployment and live operations               | **Not started**            | No deployment configuration, production environment, live URL, operational monitoring, or restore drill is documented. Deployment is optional in the assessment.                                                                                                                                                       |
-| 8. Assessment submission                        | **Not started**            | No verified final screenshots, final test report, original prompt exports folder, or verified bundle is documented.                                                                                                                                                                                                    |
+| Phase                                           | Current status             | Evidence / remaining work                                                                                                                                                                                                                                              |
+| ----------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Product, repository, and design readiness    | **Partial**                | Assessment/scope/HLD/security docs, Domain LLD/API specs, and workspace exist. P0-02 clean-checkout setup has not been verified from a fresh clone, and P0-04 licensing/visibility remains blocked.                                                                    |
+| 1. Persistence and test foundation              | **Verified**               | P1 migration and guarded test harness are committed on `main` and in the P4/P5 branch ancestry. The former `/tmp` P1 worktree path is absent.                                                                                                                          |
+| 2. Authentication, identity, and abuse controls | **Verified**               | P2-01 PostgreSQL-backed authentication and P2-02 auth-route abuse controls are verified on `feature/phase-2-auth-abuse-controls`. P3-01/P3-02 event limits are verified; P4 policy and production multi-instance storage remain.                                       |
+| 3. Events API and discovery                     | **Verified**               | P3-01 administrator mutation API and standalone form components, and P3-02 public listing/search with the owner-reviewed discovery page, are verified on `feature/phase-3-events`.                                                                                     |
+| 4. Booking transaction and attendee booking     | **Partial**                | P4-01 and P4-02 HTTP/PostgreSQL behavior pass in the active P6 checkout, but assessment-required TDD commit chronology is unverified. Full live browser journeys and production rate-limit controls remain open.                                                       |
+| 5. Frontend journeys and accessibility          | **Implemented—unverified** | P5-01 through P5-03 are committed on `feature/phase-5-frontend` (`a088374`); the active Phase 6 checkout passes 102 frontend and 74 HTTP tests, but no full live browser journey or assessment TDD commit chronology exists.                                           |
+| 6. Hardening, CI, and release readiness         | **In progress**            | Local Phase 6 checks pass: 78 backend unit, 102 frontend, 74 HTTP, 28 PostgreSQL tests, lint/typecheck/build, and dependency audit. P6-02 remains Partial until remote Actions and deliberate-failure workflow behavior are verified. Production controls remain open. |
+| 7. Deployment and live operations               | **Not started (queued)**   | User wants Vercel deployment after the current code/docs/GitHub work is complete. No deployment configuration, production environment, live URL, operational monitoring, or restore drill is claimed yet.                                                              |
+| 8. Assessment submission                        | **Not started**            | No verified final screenshots, final test report, original prompt exports folder, or verified bundle is documented.                                                                                                                                                    |
 
 Allowed status values for individual work items: **Not started**, **In
 progress**, **Blocked**, **Partial**, **Implemented—unverified**, **Verified**,
@@ -1407,7 +1407,7 @@ directly`: expected heading `Welcome back` was absent because every URL
 
 ### P5-02 — Attendee user journeys
 
-- **Status:** Implemented—unverified on `feature/phase-5-frontend`
+- **Status:** In progress on `feature/phase-6-ci` (confirmation must survive the event availability refresh)
 - **Outcome:** attendee can register/sign in, discover events, book tickets,
   view history, and cancel eligible bookings end-to-end.
 - **UI:** polished event listing, search/filter state, auth forms, booking
@@ -1480,6 +1480,66 @@ directly`: expected heading `Welcome back` was absent because every URL
   [ADR-002 session policy](../decisions/ADR-002-product-and-domain-decisions.md),
   and [security baseline](../security/security-baseline.md).
 
+#### P5-02 follow-up slice plan: confirmed booking receipt and history reference
+
+- **Observed gap:** successful booking currently replaces the form with an
+  inline status message; it gives no explicit confirmation dialog, booking
+  reference, or direct route to My Bookings. The booking history page shows
+  event/count/price/status but omits the persisted booking ID. The first
+  composed app test also showed the confirmation immediately unmounting:
+  `onBooked` made the parent page switch to its loading state and removed the
+  event card while its availability refresh ran.
+- **Acceptance:** on API success, show an accessible confirmation dialog with
+  event, ticket count, total, and the server-issued booking ID as the booking
+  reference; provide a direct “View my bookings” link and a close action. API
+  errors must not show the dialog or a success-shaped message. The My Bookings
+  page must show the same stable booking ID alongside the persisted event,
+  ticket count, date, amount, and status. Keep the dialog mounted while the
+  booking card's availability refresh runs; defer that refresh until the user
+  closes/dismisses the dialog, while navigating to My Bookings loads history
+  from its own server endpoint.
+- **Affected layers/contracts:** frontend booking form, booking history page,
+  focused component tests, learning note, README/status evidence. Reuse the
+  existing `BookingReceipt.id` and history API `id`; no endpoint, DTO, schema,
+  or payment change.
+- **Flow/security:** attendee submits the existing bounded ticket request;
+  only after the authenticated API returns its persisted receipt does the UI
+  open the dialog. Booking reference is not an authorization secret. History
+  continues to load through the bearer-token endpoint scoped to the session
+  owner. Do not put credentials or tokens in the dialog, URL, or logs.
+- **Test-first:** component and history assertions already produced genuine
+  Red failures before the first implementation. A composed App test now
+  reproduces a second behavioral failure: the parent refresh unmounts the
+  confirmation. Make the component test assert the parent refresh is deferred
+  until dismissal and the App test exercise login -> reserve -> dialog -> My
+  Bookings -> persisted reference. Run that failing test before changing the
+  callback timing, then verify API conflict has no success dialog and attendee
+  history remains session/role gated. Broader frontend checks and diff check
+  follow.
+- **Alternatives/trade-offs:** use an in-app accessible dialog so the user can
+  read a stable receipt and navigate without relying on a browser alert; do
+  not invent a separate ticket number because the API has no ticket issuance
+  model. The persisted booking UUID is the displayed booking reference.
+- **Rollback:** revert the dialog and added detail rendering; no persistent
+  data or API contract changes occur.
+- **Documentation:** explain reservation versus paid/issued ticket in the
+  learning note and README. Payments and downloadable tickets remain outside
+  the assessment contract.
+
+- **Follow-up Red (2026-12-12):** focused component assertions failed because
+  a successful booking had only an inline status and no dialog/reference, and
+  booking history did not render the server-issued ID. Command:
+  `pnpm --filter @event-booking/frontend exec vitest run
+src/bookings/BookTicketsForm.test.tsx src/bookings/MyBookingsPage.test.tsx
+--reporter=dot` (2 behavioral failures, 12 existing tests passed).
+- **Follow-up Green:** the same command passed (2 files, 14 tests) after adding
+  the confirmation dialog with event/time, count, total, booking ID, My
+  Bookings link, close/Escape behavior, and the ID to the history card. The
+  conflict test confirms rejected reservations do not open a success dialog.
+  Backend/API contract was unchanged. Full frontend checks are recorded after
+  the admin slice; the combined live browser journey and assessment commit
+  chronology remain unverified.
+
 #### Implementation and verification evidence
 
 - **Route/session Red (2026-12-12):** Added tests for a private booking-history
@@ -1513,7 +1573,7 @@ directly`: expected heading `Welcome back` was absent because every URL
 
 ### P5-03 — Administrator user journeys
 
-- **Status:** Implemented—unverified on `feature/phase-5-frontend`
+- **Status:** Partial on `feature/phase-6-ci` (role-specific navigation and route denial tested; final consolidated verification/docs pending)
 - **Outcome:** authorized admin manages event lifecycle and inventory without
   weakening API authorization.
 - **UI:** admin navigation only for admin session; event list/create/edit/add
@@ -1582,6 +1642,189 @@ directly`: expected heading `Welcome back` was absent because every URL
   [ADR-002 admin provisioning](../decisions/ADR-002-product-and-domain-decisions.md),
   and [security baseline](../security/security-baseline.md).
 
+#### P5-03 follow-up slice plan: clarify and enforce attendee/admin portal boundary
+
+- **Observed gap:** `/admin/events` already redirects non-admin sessions and
+  backend mutation guards are present, but the main navigation, discovery hero,
+  and footer advertise an “Admin portal” to ordinary users. This presents a
+  misleading access path and does not match the card's admin-only navigation
+  acceptance criterion. The local provisioning attempt also reported
+  “No seed command configured” from Prisma 7: the admin credentials existed
+  only in ignored `backend/.env`, and no admin account had been created.
+- **Acceptance:** anonymous users may get a clearly labeled admin sign-in path
+  that opens `/login`; an attendee sees no admin/organizer link in header,
+  discovery hero, or footer and direct `/admin/events` access redirects to
+  `/events` without fetching the admin event workspace. An ADMIN signs in and
+  is routed to the distinct `/admin/events` management page, with its create,
+  update, add-seats, and archive controls. Backend guards remain authoritative.
+- **Affected layers/contracts:** frontend navigation, discovery hero/footer,
+  focused navigation and route tests, README, learning note, this plan/status
+  and the audit. No API, role, schema, or endpoint change.
+- **Trust/security:** caller roles come from the validated login response and
+  signed JWT; hide links only for usability. Test direct route denial and use
+  existing API wrong-role tests to show server enforcement. Never grant a role
+  from registration input or a frontend-only switch.
+- **Credential handling:** place real admin credentials only in ignored local
+  `backend/.env` when explicitly provisioning the local seed. README may name
+  the environment variables and safe command, but must not contain a real
+  username/email or password. Do not print or inspect `.env` values.
+- **Seed configuration:** configure Prisma 7's `migrations.seed` to execute
+  the existing `prisma/seed.ts`; add a focused config test that proves the
+  command is wired. The seed continues to require explicit credentials and
+  only creates the configured role if that email is absent. The local run
+  must explicitly override `DATABASE_URL` to the fixed loopback database.
+- **Credential synchronization acceptance:** if the configured email already
+  belongs to an ADMIN, the explicit seed updates only that administrator's
+  Argon2id password hash to the configured password so `.env` and the local
+  account stay in sync. If the email belongs to an ATTENDEE, fail safely and
+  preserve its role and hash; never promote a public account. Add
+  PostgreSQL-backed Red coverage for both cases before changing the seed.
+- **Test-first:** add navigation tests for anonymous, attendee, and admin
+  sessions plus a direct-route attendee denial/no-fetch test. Observe the
+  existing misleading link as Red before changing navigation. Run the
+  focused UI tests, existing admin form tests and backend wrong-role HTTP
+  tests; no mocked UI result substitutes for backend authorization.
+- **Trade-offs/rollback:** retain the distinct existing management route and
+  page; do not create duplicate admin UI or role-management API. Anonymous
+  “Admin sign in” shares the login form because the server redirects accounts
+  by their actual role. Revert only the navigation presentation if needed.
+- **No migration/data impact:** existing admin bootstrap seed and API stay
+  unchanged. No additional privileged account is created by these UI edits.
+
+#### P5-03 follow-up slice plan: edit focus, pointer feedback, and explain “Other”
+
+- **Status:** In progress on the current Phase 6 worktree; this is the sole
+  active card. Preserve all unrelated existing changes.
+- **Observed gaps:** the admin edit form renders above the list, so editing a
+  lower event loses its context and does not move focus; several links and
+  buttons lack consistent pointer feedback. The event filter labels the fixed
+  `OTHER` category “Culture & more” but gives no explanation when selected.
+  Admin event management has no search/category filter. The public API
+  currently orders events by upcoming start time and its response has no
+  `updatedAt`/`createdAt` field, so a newest-updated ordering is not presently
+  possible from the page contract. Archive confirmation only says bookings
+  are preserved and does not explain visibility, retained event data, or
+  whether archive is permanent. Previously archived events remain in
+  PostgreSQL but have no admin UI/API listing. Search/refresh replaces existing
+  results with loading content, which causes avoidable layout jumps.
+- **Acceptance:** (1) Edit opens the form inside the selected event card,
+  below its details/actions, scrolls that editor into view and focuses its
+  first field; changing events moves the form to the newly selected card.
+  Create remains in its current workspace section and receives equivalent
+  scroll/focus treatment. (2) Enabled links, buttons, category chips, and
+  other button-like controls show a pointer cursor consistently; disabled
+  controls show a disabled cursor and remain semantically disabled. (3) When
+  `OTHER` is the active category, discovery displays a clearly headed,
+  accessible explanatory section with examples such as book fairs and
+  publishing, art/design, and cultural/community experiences; it is absent for
+  other filters. (4) Admin can filter its event list by name and category
+  using the existing bounded search contract. The requested “newest updated”
+  order is blocked pending clarification whether this means most recently
+  created/edited (`updatedAt`) or nearest event date (`startsAt`); the API
+  currently only guarantees chronological upcoming results. (5) Archive
+  confirmation explains that an event is hidden from upcoming listings and
+  cannot be booked/edited, while event and booking records remain stored;
+  preserve the “Archive” label because this is not permanent deletion.
+  (6) An “Archived events” section in the admin portal calls a new
+  ADMIN-guarded `GET /api/events/archived` endpoint. It returns only archived
+  events, across past and future dates, paginated at 50/page and sorted by
+  `archivedAt DESC, id ASC`; each item includes its archive timestamp. The
+  view is read-only: no restore or permanent-delete action. (7) Discovery and
+  admin pages keep last successful results visible during fetches, announce
+  refresh accessibly, and transition changed results without a page jump while
+  honoring reduced motion. Archived event view has its own loading/empty/error
+  and pagination states.
+- **Affected layers:** events controller/service/DTO and guarded HTTP plus
+  PostgreSQL integration tests; admin page/API client/component tests;
+  discovery page/app tests; global CSS; API LLD, security/audit/status/learning
+  docs and README if setup/API references require it. No schema migration or
+  dependency change is planned; existing `archivedAt` data is sufficient.
+- **Flow:** click Edit -> selected event state -> inline editor mounts within
+  that event card -> effect scrolls/focuses the editor. Category selection
+  updates existing filter/query state -> explanatory copy appears alongside
+  the event results. Admin search/category state -> existing bounded event
+  search API -> filtered event list. Admin archive tab -> ADMIN guard -> bounded
+  database query `isArchived=true` -> allowlisted paginated response sorted by
+  archive time -> read-only admin list. CSS base rules provide consistent
+  pointer affordances while preserving native keyboard and disabled semantics.
+- **Security/accessibility:** archived event records and event lifecycle are
+  protected assets. Anonymous/attendee callers must receive the existing safe
+  role-denial response, even when calling the endpoint directly. Runtime
+  validate and bound pagination; return only event summary/archive timestamp,
+  never booking owners or personal data. Parameterized Prisma query; stable
+  deterministic sort; no writes. Browser content remains escaped. Keep all
+  controls keyboard operable and preserve visible focus. Do not use a pointer
+  cursor to imply disabled controls are operable. Existing backend guards
+  remain authoritative.
+- **Archived view decision:** owner explicitly approved an archived-events
+  section after being told that archived records were retained but not
+  currently viewable. `GET /api/events/archived` is chosen over changing the
+  public upcoming endpoint because it keeps archived data private to admins
+  and gives the page a clear bounded query. `archivedAt DESC` is chosen because
+  the requested view is archive history; “newest updated” for the upcoming
+  event list remains a separate unresolved ordering choice.
+- **Verification/TDD:** add regression assertions for inline placement,
+  `scrollIntoView`, first-field focus, and `OTHER` explanation; run them to
+  observe genuine behavioral failures before implementation. Add a focused
+  archive-confirmation assertion, archived-route role/persistence assertions,
+  admin archived-list UI tests, and stale-results-during-refresh assertions
+  before changing behavior. Then run the
+  focused tests for those independent behaviors and admin filtering, then run
+  complete frontend tests, lint, typecheck, build, and diff check. CSS cursor
+  rules are verified by source review and build; JSDOM does not provide
+  browser-computed cursor behavior. Do not implement newest-update ordering
+  until the owner selects the intended timestamp/order contract.
+- **Alternatives/trade-offs:** rendering the form at the top requires users to
+  reconnect it to the selected row; inline placement keeps the edit context.
+  A small explicit description is more discoverable than hiding category
+  semantics in tooltips. Global semantic selectors avoid adding inconsistent
+  utility classes across dozens of controls; disabled selectors preserve
+  feedback. No new category/schema value is justified.
+- **Rollback/data impact:** presentation-only changes, no migration or stored
+  state. Archive history already exists; the endpoint only reads it. Reverting
+  this feature removes visibility but does not delete archived events or
+  bookings.
+- **Decision links:** fixed category allowlist and searchable event contract
+  remain as documented in [P3-02](#p3-02-public-event-search-and-discovery).
+
+#### P5-03 follow-up slice implementation evidence (2026-12-12)
+
+- **Red:** added UI assertions for editing within the selected event card,
+  scrolling/focusing its first field, admin name/category filtering, and the
+  selected `OTHER` category explanation. Before implementation, command
+  `pnpm --filter @event-booking/frontend exec vitest run
+src/events/AdminEventsPage.test.tsx src/App.test.tsx -t 'opens the selected
+event editor|filters the admin event list|explains what Culture' --reporter=dot`
+  failed behaviorally: no editor was present inside the event card, filter
+  controls were absent, and the category explanation region was absent.
+- **Implementation:** edit forms now render within their selected event card;
+  opening an editor scrolls it into view when supported and focuses its first
+  field. Admin name/category filters reuse the bounded existing search API.
+  Selecting `OTHER` explains literature festivals/book fairs, art/design, and
+  cultural/community experiences. Global semantic CSS supplies pointer
+  feedback for enabled interactive controls and disabled feedback for disabled
+  controls. No server contract, stored data, or category values changed.
+- **Green:** the focused command above passed 3 tests. The full frontend suite
+  `pnpm --filter @event-booking/frontend test` passed 19 files / 99 tests.
+  `pnpm --filter @event-booking/frontend lint`, `typecheck`, and `build` passed;
+  Vite produced the production bundle. One initial full-suite run exposed the
+  absence of `scrollIntoView` in JSDOM; the implementation now treats that
+  browser capability as optional and the complete suite passes. `git diff
+--check` passed at the documentation update point.
+- **Security/accessibility review:** backend role guards and token transport
+  are unchanged; admin filtering sends only bounded name/category criteria to
+  the existing runtime-validated endpoint. Event content is still rendered
+  through React text. Edit remains a semantic button; focus moves into the
+  form and visible focus styles remain. Disabled cursor styling preserves
+  disabled semantics. Browser-computed cursor appearance and live browser
+  scroll/focus behavior have not been reviewed outside component tests.
+- **Remaining decision:** admin API results are currently ordered by upcoming
+  `startsAt`; DTOs expose neither `createdAt` nor `updatedAt`. “Newest updated
+  first” is not implemented pending the owner choosing recent creation/edit
+  order (`updatedAt`, requiring API contract work) or nearest event order
+  (`startsAt`, current behavior). Keep P5-03 Partial until resolved and
+  verified. No TDD commit chronology was created.
+
 #### Implementation and verification evidence
 
 - **Route authorization Red (2026-12-12):** Added a direct `/admin/events`
@@ -1608,7 +1851,7 @@ directly`: expected heading `Welcome back` was absent because every URL
 
 ### P6-01 — Application security hardening
 
-- **Status:** Implemented—unverified on `feature/phase-6-ci`
+- **Status:** In progress on `feature/phase-6-ci`
 - **Outcome:** protect the shipped flows against common web/API risks.
 - **UI:** accessible security feedback, safe rendering, no leaked server
   internals or secrets.
@@ -1907,6 +2150,462 @@ src/http/security-config.spec.ts` passed 6 tests. Assertions verify
   a certification or a security test. This is documentation-only, so
   behavior-change Red-Green testing does not apply.
 
+#### P6-01 fourth slice execution plan: bounded database error diagnostics (2026-12-12)
+
+- **Scope:** add a safe error category and allowlisted machine error code to
+  the existing structured 5xx log. Preserve the generic 500 response and all
+  known HTTP response bodies in this slice. A separate API status decision for
+  transient database connection failures is pending owner input; do not map
+  those errors to a new status until decided.
+- **Acceptance:** (1) A known database/DNS error can be distinguished in the
+  server log by a sanitized category and recognized code (for example
+  `EAI_AGAIN`), without logging message, stack, SQL, host, connection string,
+  request body, query, or authorization data. (2) Unknown/untrusted `code`
+  values produce a fixed `unknown` category/code. (3) Existing request ID,
+  method, query-free path, and status fields remain. (4) Client responses
+  remain generic and unchanged while the status decision is pending.
+- **Affected layers/data flow:** `SafeExceptionFilter` receives an exception
+  from an HTTP boundary, classifies only a strict allowlist of error class/code
+  values, and writes fixed JSON fields to the existing logger. No UI, API
+  payload, database schema, query, or persistence behavior changes.
+- **Security review:** protected assets include credentials, connection
+  details, event inventory, and booking ownership. Callers can trigger errors
+  with arbitrary input; database and DNS failures are trusted infrastructure
+  signals. Do not serialize the exception or accept arbitrary error codes into
+  logs. Keep request IDs server-generated and paths query-free.
+- **Tests/verification:** first add a focused filter/HTTP test that fails
+  because a connection error's safe category/code are absent, plus assertions
+  that secret markers and malicious code strings are omitted. Run for a
+  genuine behavioral Red, then implement the allowlist and rerun for Green;
+  refactor only after Green. Re-run HTTP tests, backend unit tests, lint,
+  typecheck, build, and `git diff --check`. This logging test does not prove
+  database availability or application schema readiness.
+- **Alternatives/trade-offs:** logging the full exception would aid local
+  diagnosis but could disclose provider hosts, SQL, or credentials. A fixed
+  allowlist gives operators a useful error family while preserving redaction.
+  No additional logging dependency or retry behavior is added.
+- **Failure/rollback:** unexpected failures continue to receive the established
+  generic response. Remove the additional log fields to roll back; no data or
+  migration is involved. No availability SLA is inferred.
+- **Documentation/status:** record exact test names and Red/Green outcomes in
+  this card. Keep P6-01 Implemented—unverified until its remaining release and
+  database controls are verified.
+
+#### P6-01 fourth-slice TDD and verification evidence
+
+- **Red (2026-12-12):** the focused command
+  `pnpm --filter backend exec vitest run --config ./vitest.config.e2e.ts test/app.e2e-spec.ts -t 'allowlisted database error code|arbitrary exception code'`
+  failed both behavioral assertions. The 5xx log omitted the expected safe
+  `database_connection` / `EAI_AGAIN` fields, and it had no fixed `unknown`
+  fallback for an arbitrary exception code.
+- **Implementation/Green:** `SafeExceptionFilter` now recognizes a fixed set
+  of database connection codes and Prisma `P####` codes. Unknown codes become
+  `unknown`; no exception name, message, stack, SQL, host, URL, body, or
+  authorization value is copied. The same focused selection plus the existing
+  generic-500 test passed (1 file, 3 selected tests). Client status and body
+  remain unchanged pending the owner’s decision about transient database
+  failures.
+- **Broader verification:** `pnpm test` passed (backend 63, frontend 86);
+  `pnpm test:e2e` passed (58 HTTP tests, with localhost permission);
+  `pnpm lint` passed with the two existing `unbound-method` warnings in
+  `backend/src/app.controller.spec.ts`; `pnpm typecheck`, `pnpm build`, and
+  `git diff --check` passed. No PostgreSQL claim is added by this logging
+  change.
+- **Live-failure investigation:** a temporary API on port 3100 started and
+  reported its startup readiness check connected; a read-only `GET /api/events`
+  returned generic 500. A separate read-only Prisma probe later failed during
+  its readiness query with `EAI_AGAIN`. Because the probe used a separate
+  connection and did not observe the API process’s exception, this does not
+  establish the precise cause of the earlier 500 or prove a schema defect. The
+  temporary server and diagnostic file were stopped/removed. No `.env` values
+  were printed or changed.
+
+#### P6-01 error-code allowlist tightening plan (2026-12-12; before code edit)
+
+- **Scope/acceptance:** keep only database error codes explicitly present in
+  the existing `DATABASE_CONNECTION_CODES` set eligible for structured logs.
+  An arbitrary Prisma-shaped value such as `P9999` must be logged as
+  `unknown`. Preserve generic client responses and all status behavior.
+- **Evidence:** static review found the filter accepts every `/^P\\d{4}$/`
+  string after checking a finite connection-code set. The learning/security
+  docs state that unknown codes become `unknown`, so this is both an
+  allowlist mismatch and a gap in the existing arbitrary-code test (which uses
+  only a non-Prisma marker).
+- **Affected layers/flow:** add one HTTP-level assertion in
+  `backend/test/app.e2e-spec.ts`; tighten classification in
+  `backend/src/http/safe-exception.filter.ts`; align the learning/security
+  docs and this P6-01 card. Flow remains thrown exception -> safe filter ->
+  generic 500 body + fixed metadata log.
+- **Security review:** error `code` is untrusted exception data. Callers can
+  trigger server errors through HTTP, so arbitrary code strings must not be
+  promoted to diagnostic labels; no exception message/stack is logged.
+  Authorization, inputs, persistence, and API response contract do not change.
+- **Alternatives/trade-off:** retain a small finite set (existing known
+  connection codes) rather than accepting the Prisma code namespace. This
+  reduces diagnostic detail for new Prisma codes until reviewed and explicitly
+  added, while keeping known connection triage.
+- **Verification:** run the focused HTTP test and observe `P9999` is currently
+  logged as `database_error`; remove the catch-all regex and rerun the focused
+  test, app HTTP suite, lint/typecheck/build, and `git diff --check`. No DB test
+  or schema change is needed. No migration/rollback impact.
+- **Documentation/TDD:** update the error-handling learning note and security
+  audit from the real test outcome. This is a behavior slice and requires a
+  genuine Red-Green sequence; this worktree has no separate test/implementation
+  commits, which remains an honest history gap.
+
+#### P6-01 error-code allowlist tightening TDD evidence (2026-12-12)
+
+- **Red:** after adding the `P9999` HTTP fixture and assertion, ran
+  `pnpm --filter @event-booking/backend exec vitest run --config
+./vitest.config.e2e.ts test/app.e2e-spec.ts -t 'unreviewed Prisma-shaped
+code' --reporter=dot`. It failed behaviorally: expected the fixed `unknown`
+  category but the log contained `database_error` and `P9999`.
+- **Green:** removed the catch-all Prisma-code regex. The focused command
+  `pnpm --filter @event-booking/backend exec vitest run --config
+./vitest.config.e2e.ts test/app.e2e-spec.ts -t 'unreviewed Prisma-shaped
+code|allowlisted database error code|arbitrary exception code'
+--reporter=dot` passed all 3 selected assertions; known `EAI_AGAIN` remains
+  visible, while `P9999` and an arbitrary named code are reduced to `unknown`.
+- **Refactor/broader checks:** no separate meaningful refactor was warranted.
+  `pnpm test` passed backend 78/78 and frontend 102/102; `pnpm test:e2e`
+  passed 74/74; `pnpm lint`, `pnpm typecheck`, and `pnpm build` passed. No data
+  or status behavior changed. This
+  worktree has no separate test-only/implementation commits, so only the
+  test-first execution evidence above is claimed.
+
+#### P6-01 fifth-slice execution plan: carry P4-02 API into the active checkout (2026-12-12)
+
+- **Scope:** carry the already-selected P4-02 history/cancellation API into the
+  Phase 6 checkout so it matches the P5 attendee page and API client. Preserve
+  the existing bounded-page, attendee-only, generic-404, one-time cancellation
+  contract. No new product fields, status codes, UI behavior, schema migration,
+  payment/refund behavior, or deployment setup is included.
+- **Acceptance:** (1) `GET /api/bookings/me` is available only to an authenticated
+  attendee, derives ownership from JWT `sub`, validates bounded page/limit,
+  and returns the selected safe DTO with stable newest-first order. (2)
+  `POST /api/bookings/:id/cancel` is attendee-only, returns the same generic
+  404 for missing/non-owned IDs, rejects repeated/late cancellation, and
+  restores inventory once atomically. (3) route-appropriate rate limits and
+  `Retry-After` remain. (4) current P5 frontend clients accept the response
+  contract without modifications. (5) PostgreSQL-backed ownership,
+  rollback/restoration, and concurrent cancellation checks pass in the active
+  checkout.
+- **Dependencies/branch:** P4-02 contract and implementation are present in
+  the separate Phase 4 worktree; its PostgreSQL integration suite passes 23
+  tests. P5-02 frontend client/page are already on the Phase 6 ancestry. This
+  slice carries the implementation forward and does not claim missing P4 TDD
+  commits were created.
+- **Affected layers/files:** booking module/controller/DTO/service/rate-limit
+  config, HTTP and PostgreSQL tests, and current status/audit/README/LLD/plan
+  records. Existing frontend components and contracts are inspected but not
+  changed unless a real incompatibility is found.
+- **Flow/data contract:** bearer token -> JWT and attendee-role guards -> route
+  UUID/query validation -> service uses only verified subject -> Prisma
+  bounded owner history or transactionally conditional status/inventory
+  update -> allowlisted DTO. Existing PostgreSQL rows/migration are reused.
+- **Security review:** assets are private booking history and ticket
+  inventory; callers are bearer-authenticated browser users. IDOR, unbounded
+  queries, forged owner IDs, replay/concurrent cancellation, late cancellation,
+  and integer overflow are the relevant abuses. Keep owner ID out of inputs,
+  generic 404, page/limit bounds, conditional confirmed-to-cancelled update,
+  transaction rollback, inventory upper bound, attendee guard, and the
+  documented direct-peer limiter. No token or personal data is logged.
+- **Verification/TDD:** copy only the focused route/integration tests first;
+  run the route-missing HTTP assertions for a genuine behavioral Red. Then
+  carry the service/controller/DTO/module/config implementation, rerun the
+  focused HTTP tests, all backend unit/HTTP tests, guarded PostgreSQL suite,
+  lint, typecheck, build, and `git diff --check`. PostgreSQL uses the project
+  guard and the loopback-only disposable container. Tests in the separate P4
+  worktree are supporting evidence, not a substitute for testing this checkout.
+- **Alternatives/trade-offs:** preserve the modular monolith and existing
+  Prisma transaction boundary rather than create a second booking service or
+  raw-SQL path. Offset pagination retains the selected frontend contract and
+  is bounded to page 10,000 and limit 50. The trade-off is that deep pages
+  still cost more than cursor pagination; user-visible contract changes are
+  outside this carry-forward.
+- **Rollback/migration:** additive routes/providers/DTO/config and tests can be
+  removed without data conversion; no migration is needed. Do not delete or
+  rewrite the separate P4 worktree.
+- **Documentation/status:** record actual current-checkout TDD and PostgreSQL
+  results. Keep P4 TDD chronology marked unverified and P6-01 unverified until
+  its wider release/security gates pass.
+
+#### P6-01 sixth-slice TDD and verification evidence (2026-12-12)
+
+- **Red:** added the HTTP readiness contract for healthy schema, missing
+  schema, and disconnected database, then ran
+  `pnpm --filter backend exec vitest run --config ./vitest.config.e2e.ts test/app.e2e-spec.ts -t 'health/ready' --reporter=dot`.
+  Three selected assertions failed: the response had no schema state, missing
+  schema incorrectly returned 200, and disconnected output did not identify
+  schema as unknown.
+- **Implementation/Green:** `PrismaService.isSchemaReady()` now checks only
+  `to_regclass` metadata for the required `users`, `events`, and `bookings`
+  tables. `AppService` distinguishes database connectivity from schema
+  readiness, and the readiness route returns 503 for missing schema. Startup
+  logs show only fixed connectivity/schema states. The focused readiness HTTP
+  suite passed (13 tests); controller unit tests passed (4 tests).
+- **External database result:** after owner approval, reviewed the sole checked-
+  in migration (creates schema objects and constraints; no destructive
+  statements) and ran `pnpm exec prisma migrate deploy` twice against the
+  configured backend database. Both attempts returned P1001 for
+  `db.prisma.io:5432` before connecting; no migration was applied there.
+  A local Postgres 17 container started with Podman on loopback port 5432, and
+  the checked-in migration applied successfully to its local-only database.
+  A local API process using an explicit loopback URL returned readiness 200
+  (`database: connected`, `schema: ready`) and `GET /api/events` 200 with an
+  empty page, proving the P2021 failure is resolved when the configured
+  database has the schema. The existing remote API on port 3100 then reported
+  `database: connected`, `schema: missing`; its database still requires the
+  migration after network access returns.
+- **PostgreSQL verification:** the guarded `pnpm --dir backend test:postgres`
+  suite applied the migration to a separate disposable PostgreSQL 17 container
+  and passed 23 tests across four files, including `isSchemaReady()`. The
+  disposable test container and temporary `.env.test` were removed; the
+  persistent local development container remains running.
+- **Broader verification:** `pnpm test` passed 70 backend and 86 frontend
+  tests; `pnpm test:e2e` passed 72 HTTP tests; `pnpm lint`, `pnpm typecheck`,
+  `pnpm build`, and `git diff --check` passed. Lint reports three existing
+  `unbound-method` warnings in `backend/src/app.controller.spec.ts`.
+- **Limit:** the configured remote DB was not reachable for migration or
+  post-migration verification. The local database and local API are separate;
+  the backend's existing `.env` was not modified. This does not prove the
+  remote database is fixed or the full browser booking journey works.
+
+#### P6-01 seventh-slice execution plan: pin local development to local PostgreSQL (2026-12-12)
+
+- **Reason/observed failure:** the user's watch-mode API repeatedly started
+  while configured for a remote database: logs show both `EAI_AGAIN` (remote
+  hostname resolution failure) and Prisma `P2021` (the connected schema has no
+  `events` table). The earlier migration was applied to loopback PostgreSQL,
+  but ordinary Nest watch startup loads `backend/.env`, so the running API can
+  use a different database. This mismatch recreates public API 500s.
+- **Acceptance:** (1) documented local `pnpm dev` starts API with a fixed,
+  loopback-only `event_booking` URL even if `backend/.env` contains a different
+  URL; no `.env` value is read into logs or overwritten. (2) the development
+  runner starts the Compose `postgres` service, applies checked-in migrations
+  only after validating host, port, database, and username, then starts Nest
+  watch mode. (3) transient database startup receives a bounded wait/retry;
+  unavailable Docker/DB/migration exits before the API accepts requests with
+  a safe actionable error. (4) `start:prod` and production migrations remain
+  unchanged and do not auto-run. (5) readiness is 200 and public events is
+  200 when the local DB is ready; incomplete schema remains 503 and is never
+  misreported as healthy.
+- **Affected layers:** local Docker Compose and Podman loopback service startup;
+  backend dev/start:dev
+  scripts and a guarded orchestration helper; helper unit tests; README and
+  environment/setup/runbook docs; this plan/current status/audit. Existing
+  auth, events, booking contracts and runtime database credentials remain
+  unchanged. No migration content or production database is touched.
+- **Flow:** root `pnpm dev` -> Vite frontend plus backend dev runner -> Docker
+  Compose Postgres when Docker Engine is available, otherwise the named
+  Podman `incubyte-postgres` container (start it if stopped; create it only if
+  absent) -> URL guard -> idempotent
+  `prisma migrate deploy` -> Nest watch with the same explicit local URL ->
+  schema-aware readiness -> `/api/events`. `backend/.env` stays local-only and
+  is ignored; the browser still calls same-origin `/api`.
+- **Security/reliability:** protected assets are account and booking data;
+  the local caller is the developer workstation. The guard rejects hostnames,
+  ports, database names, and users beyond the exact loopback dev target before
+  any migration. Compose binds only to loopback and uses only the existing
+  local-development DB credentials. Never print a URL or environment value.
+  Migrations remain a controlled deployment step outside development.
+- **TDD/verification:** add focused unit tests for URL selection/guard and
+  runner order/failure before implementing the helper; run to record behavioral
+  Red, then Green. Run the isolated PostgreSQL suite and actual local startup,
+  checking readiness and `GET /api/events`, plus test/e2e, lint, typecheck,
+  build, and diff. If Docker is not accessible in this environment, report that
+  operational blocker accurately; do not call a missing service a Red result.
+- **Alternatives/trade-offs:** mutating the user's `.env` could destroy their
+  remote configuration; relying on manual shell overrides caused the mismatch
+  to recur. Running migrations at Nest startup would be unsafe for production
+  replicas and runtime DB roles. An explicit development-only orchestration
+  command makes the chosen database and migration order repeatable. This host
+  has no Docker daemon, so Podman is the local fallback; Docker is preferred
+  when its Engine is running. Both are local development runtimes only.
+- **Rollback:** restore the prior `nest start --watch` scripts and Compose bind
+  address. No persistent non-local database or schema changes are involved.
+- **Documentation:** explain local DB defaults, migration ownership, the
+  difference between liveness and readiness, safe recovery steps, and why the
+  dev runner overrides `.env` only for this command. Record actual commands and
+  results below.
+
+#### P6-01 seventh-slice verification evidence (2026-12-12)
+
+- **Red:** `pnpm --filter backend exec vitest run scripts/dev-local.spec.ts
+--reporter=dot` failed because both backend watch commands still pointed
+  directly to `nest start --watch`. After runtime inspection showed Docker's
+  daemon absent but Podman available, the new fallback contract also failed
+  before implementation: the helper attempted Compose and exited instead of
+  starting the existing named Podman container.
+- **Green/unit:** `pnpm --filter backend exec vitest run
+scripts/dev-local.spec.ts scripts/dev-local-config.spec.ts --reporter=dot`
+  passed six tests for script routing, strict local DB URL, Docker Compose,
+  Podman fallback, migration ordering/retry, and failure before migration.
+- **Operational run:** `pnpm --filter backend dev` started Podman
+  `incubyte-postgres`, applied the checked-in migration to loopback
+  `event_booking`, then started Nest watch mode. First attempts found a stale
+  Nest watch process holding port 3000; after stopping that stale watcher, the
+  guarded process started and logged `Database and application schema
+readiness: ready.`
+- **HTTP smoke:** a local-only script (credentials/token not printed) observed
+  readiness 200 (`database: connected`, `schema: ready`), `GET /api/events`
+  200, registration 201, and login 200. Registration returned role
+  `ATTENDEE` and no password hash. The test identity used the reserved
+  `example.test` domain in the local DB only.
+- **Auth persistence boundary:** `DATABASE_URL='postgresql://event_booking_test@127.0.0.1:55432/event_booking_test?schema=public'
+pnpm --filter backend exec vitest run --config
+vitest.config.integration.ts test/auth.persistence.integration-spec.ts
+--reporter=dot` passed all four PostgreSQL tests, including Argon2id hash
+  persistence and login against the stored hash.
+- **Suite limitation:** the complete `pnpm --filter backend test:postgres`
+  suite applied the migration and passed 24 of 25 tests. The P6-04
+  demonstration seed integration test failed because
+  `DEMO-GRADE-CRICKETER-27` exceeds the schema's 20-character event-code
+  bound. This is a genuine P6-04 catalog defect, not an auth/startup failure;
+  keep P6-04 Partial and correct the fixture before claiming its seed works.
+- **Runtime/access review:** dev-only migration targets exact
+  `127.0.0.1:5432/event_booking` and the env override is scoped to child
+  processes. Compose and Podman ports bind only to loopback. The backend's
+  `.env` was not read, printed, changed, or overwritten. `start:prod` remains
+  migration-free. Public registration remains attendee-only; admin access is
+  controlled by the explicit seed. No admin account creation API was added.
+- **Not run:** full workspace tests/lint/typecheck/build after this slice.
+  The guarded dev API remains running on port 3000; no remote DB action was
+  attempted.
+
+#### P6-01 assessment audit and README/setup documentation follow-up plan (2026-12-12)
+
+- **Scope:** align the README and point-in-time project audit with the
+  repository's actual local install/start/test scripts, the PDF submission
+  requirements, and current deployment-readiness evidence. Add a current
+  verification snapshot to current status. Do not add runtime code, Vercel
+  configuration, environment values, screenshots, a test report, or AI
+  transcript content.
+- **Acceptance:** a new developer can follow the README from prerequisites
+  through `pnpm dev`; PostgreSQL-backed tests name their isolated service and
+  config steps; setup commands match tracked scripts/templates; the exact
+  `My AI Usage` heading distinguishes this recorded session from missing
+  original exports and leaves personal reflection to the owner; screenshots,
+  test report, and deployment are labeled by their actual status.
+- **Affected files/layers:** `README.md`,
+  `docs/development/project-audit.md`, `docs/development/current-status.md`,
+  and this P6-01 evidence card. UI, API/data contracts, and architecture flow
+  are unchanged; local commands are documented, not executed against a
+  production target.
+- **Trust/security boundary:** examples use local-only config and the ignored
+  `.env` files. Never expose secret values. The Vercel section must identify
+  the current same-origin `/api` contract, unconfigured API routing, external
+  PostgreSQL and shared rate-limit requirements; it must not represent the
+  app as production-safe.
+- **Verification:** compare documented commands and environment names with
+  `package.json`, `backend/package.json`, the Compose files, `.env.example`,
+  `backend/.env.example`, and `backend/test.env.example`; reconcile the audit
+  rows with inspected code and fresh command output; run `git diff --check`.
+  No Red-Green test cycle applies to this documentation-only change. Report
+  current test failures as blockers, not as documentation verification
+  failures.
+- **Alternative/trade-off:** keep a comprehensive root README as the
+  new-machine entry point and link to focused runbooks, rather than duplicating
+  all security and environment policy tables. Deployment-specific commands
+  remain a clearly marked plan until a working release passes its gates.
+- **Rollback/risk:** reverting the README/evidence addition changes no runtime,
+  database, or deployed resources. Risk is stale instructions; mitigate by
+  checking every command against tracked scripts and reporting exact current
+  verification outcomes.
+
+#### P6-01 assessment audit and README documentation evidence (2026-12-12)
+
+- **Changed files:** `README.md`, `docs/development/project-audit.md`,
+  `docs/development/current-status.md`, and this evidence card. This was a
+  documentation-only update; no Red-Green test cycle applies.
+- **Documentation verification:** compared the install/start/test commands
+  with root/backend package scripts, `.nvmrc`, both Compose files, and the
+  root/backend/test environment templates. `git diff --check` passed. Confirmed
+  the exact `My AI Usage` heading and deployment status are present; no
+  screenshots, test report, Vercel config, or AI export was fabricated.
+- **Fresh checks recorded:** `pnpm lint`, `pnpm typecheck`, and `pnpm build`
+  passed. `pnpm test` failed with 78 backend unit tests passing and 3 frontend
+  failures: `App > keeps current discovery events visible while category
+results refresh`; `AdminEventsPage > keeps the current admin results visible
+while a filter refresh is pending`; and `AdminEventsPage > loads and displays
+archived events in the admin archived-events section`. `pnpm test:e2e` passed
+  72/73; `EventsController > lists archived events, including past events,
+only for admins` failed because the route returned 404 instead of the expected
+  unauthenticated 401. `pnpm --filter @event-booking/backend test:postgres`
+  was blocked by P1001 at loopback port 55432. `pnpm audit --prod` found one
+  high-severity `effect` ReDoS advisory (reported fixed in 3.22.1 or later).
+- **Result/security review:** documentation is aligned with the latest observed
+  state, but P6-01/P6-02 and release readiness remain incomplete. The frontend
+  and HTTP test failures, unavailable PostgreSQL integration run, high
+  dependency advisory, absent remote CI result, process-local rate limits,
+  and missing Vercel/API/database operations remain open. Do not push or expose
+  this checkout as a release based on these documentation changes.
+
+#### P6-01 type declaration follow-up plan
+
+- **Observed gap:** the full workspace typecheck reports TS7016 for the
+  TypeScript runner spec importing `dev-local-config.mjs`. Runtime Vitest and
+  Nest build pass, but the new development tooling currently prevents the
+  backend typecheck from passing.
+- **Acceptance:** add a declaration matching the exported local URL/environment
+  constants, URL guard, and injectable runner options; do not change runtime
+  code or loosen compiler checks. Verify backend typecheck and both focused
+  dev-runner specs. This is a type-only change, so a behavior Red-Green cycle
+  does not apply; the existing typecheck failure is the quality Red evidence.
+- **Security/boundary:** declarations must retain strict local URL inputs and
+  environment types; no secrets or runtime configuration are added.
+- **Rollback/trade-off:** removing the declaration restores the prior
+  typecheck failure; adding types keeps the executable helper in JavaScript
+  while allowing TypeScript tests to verify its contract without unsafe
+  suppressions.
+- **README setup/run commands:** expanded the local guide with prerequisite
+  checks, environment creation and JWT-secret generation, Docker Compose and
+  Podman commands, one-command and separate-terminal app startup, readiness
+  probes, loopback-only demo/admin seed commands, shutdown, and common startup
+  troubleshooting. This is documentation-only; a Red-Green test cycle does
+  not apply. `git diff --check` passed after the documentation edit. Commands
+  were cross-checked against the workspace/package scripts, compose service,
+  seed guard, environment templates, and local startup runner. No automated
+  README link checker was run.
+
+#### P6-01 sixth-slice plan: distinguish database connectivity from schema readiness (2026-12-12)
+
+- **Scope:** correct the misleading readiness result found while investigating
+  the reproduced public events 500. The current readiness query is `SELECT 1`,
+  so it reports connected even when Prisma reports P2021 because application
+  tables are absent. Readiness will verify the three required application
+  tables and report database connectivity separately from schema readiness.
+- **Acceptance:** (1) healthy connectivity plus all three tables returns 200
+  and `status: ok`; (2) connected database with a missing application table
+  returns 503 and identifies `schema: missing` without table contents or
+  connection details; (3) unreachable database returns 503 with database
+  disconnected and schema unknown; (4) liveness remains independent; (5) the
+  Prisma-backed integration test passes against the checked-in migration.
+- **Affected layers/data flow:** `PrismaService` performs bounded metadata
+  checks using PostgreSQL `to_regclass`; `AppService` composes connectivity and
+  schema status; the readiness controller returns 503 for either degraded
+  state. No event/booking data is read, no schema is mutated, and no frontend
+  or booking contract changes.
+- **Security/reliability:** callers are deployment health monitors and users;
+  report only fixed status values, never schema names, SQL, host, or credentials.
+  Missing tables remain a deployment/migration issue; health reporting does
+  not run migrations automatically. The existing DB role needs catalog lookup
+  permission for its own schema objects.
+- **TDD/verification:** first assert the missing-schema readiness response at
+  the HTTP boundary and run that focused test to observe a behavioral Red.
+  Then implement the status split, rerun the focused test, verify ready and
+  disconnected paths, and run guarded PostgreSQL integration, HTTP/unit tests,
+  lint, typecheck, build, and diff checks. No external database mutation is
+  part of this slice.
+- **Alternatives/trade-offs:** keeping `SELECT 1` is cheap but falsely signals
+  deployability; applying migrations in app startup risks replica races and
+  grants runtime credentials DDL access. A read-only catalog check catches
+  this class of deployment error without coupling process startup to migration.
+- **Rollback/decision:** revert the readiness-status changes if needed; no
+  data or migration change is involved. The user approved applying existing
+  migrations, but the configured DB was unreachable (`P1001`) on two attempts,
+  so no migration was applied. Retry only after connectivity is restored.
+
 ### P6-02 — CI, test strategy, and supply-chain checks
 
 - **Status:** Partial on `feature/phase-6-ci`
@@ -1983,7 +2682,66 @@ src/http/security-config.spec.ts` passed 6 tests. Assertions verify
   startup. See [GitHub secure-use reference](https://docs.github.com/en/actions/reference/security/secure-use)
   and [PostgreSQL service container guide](https://docs.github.com/en/actions/tutorials/use-containerized-services/create-postgresql-service-containers).
 
-#### P6-02 implementation and verification evidence (2026-12-12)
+#### P6-02 Prisma transitive advisory remediation plan (2026-12-12; before dependency edit)
+
+- **Scope:** address only the `effect@3.20.0` high advisory introduced by the
+  pinned Prisma 7.10.1 config dependency. Do not change application behavior,
+  Prisma version, schema, or deployment configuration in this slice.
+- **Acceptance:** use patched `effect@3.22.1` or later without suppressing the
+  audit; frozen install must resolve the reviewed version; production audit,
+  Prisma generate/validate, and the full current local verification set must
+  pass. If Prisma compatibility fails, revert the override and leave the
+  upstream blocker explicitly open.
+- **Evidence/reason:** workspace lock currently resolves
+  `@prisma/config@7.10.1 -> effect@3.20.0`. Prisma's public issue #31125
+  confirms the exact pin, affected range through 3.22.0, patched 3.22.1, and
+  reports a consumer override clears the advisory. The upstream fix is not yet
+  in the latest stable package, so a narrow pnpm workspace override is the
+  smallest reversible mitigation; the Prisma toolchain compatibility checks
+  are required before keeping it.
+- **Affected files/layers:** `pnpm-workspace.yaml`, `pnpm-lock.yaml`, and this
+  P6-02 evidence; no runtime API layer or persisted data is changed. The
+  override affects the workspace's Prisma config toolchain dependency graph.
+- **Security/trust boundary:** protects developer/CI/deployment migration
+  tooling from the reported ReDoS package version. No external input or
+  production secrets are introduced. Prisma CLI/config loading and migration
+  validation are exercised after resolution.
+- **Trade-off/rollback:** consumer override may expose incompatibility despite
+  the upstream issue's reproduction. If Prisma tests/commands regress, remove
+  only the override and restore the lockfile; keep the audit gate failing and
+  wait for an official compatible release. No database migration or data
+  rollback is involved.
+- **Verification:** frozen install, `pnpm audit --prod`, Prisma client
+  generation/schema validation, `pnpm lint`, `pnpm typecheck`, `pnpm build`,
+  `pnpm test`, `pnpm test:e2e`, guarded PostgreSQL tests, and `git diff
+--check`; distinguish local results from remote GitHub Actions evidence.
+- **TDD applicability:** dependency-only security remediation does not change
+  product behavior, so no contrived application Red test is appropriate.
+
+#### P6-02 remaining low-severity advisory plan (2026-12-12; before dependency edit)
+
+- **Scope/acceptance:** extend only the supply-chain work in P6-02 to resolve
+  the newly reported `minimatch` low advisory by locking a patched compatible
+  release (`11.0.10` or later) for the Nest CLI dependency. Do not change
+  application behavior or add a runtime dependency. Require the full audit,
+  frozen lockfile, lint, typecheck, build, and test suite to pass.
+- **Evidence/reason:** `pnpm audit --audit-level high` now passes after the
+  `effect` fix, while `pnpm audit --audit-level low` identifies
+  `backend>@nestjs/cli>minimatch` versions 11.0.6–11.0.9. GitHub's reviewed
+  advisory marks 11.0.10 patched; a compatible patch override is a narrow,
+  reversible mitigation while the parent range resolves to a vulnerable
+  release.
+- **Security/flow:** affects CLI glob matching during build/development, not
+  the deployed API's request path; nevertheless an untrusted pattern options
+  object could poison a shared matcher cache per the advisory. The override
+  constrains that workspace tool dependency to the patched release.
+- **Trade-off/rollback/verification:** patch-level override could reveal an
+  upstream API compatibility defect; verify all project checks and audit.
+  If any fail due to the override, revert it and record the advisory as open.
+  No DB schema/data effect. This dependency-only change does not warrant a
+  fabricated behavior Red test.
+
+#### Initial P6-02 implementation and verification evidence (2026-12-12; superseded by the latest verification below)
 
 - Added `.github/workflows/ci.yml`: Node 24 from `.nvmrc`, frozen pnpm 11.24.0
   install, full-SHA pinned checkout/setup-node actions, read-only workflow
@@ -2021,9 +2779,22 @@ src/http/security-config.spec.ts` passed 6 tests. Assertions verify
   still reports one high advisory; no GitHub Actions run exists. P6-02 remains
   Partial.
 
+- **Latest dependency-remediation and full verification (2026-12-12):**
+  `pnpm install --lockfile-only` updated the lock after workspace overrides
+  pinned `effect@3.22.1` and `minimatch@11.0.10`; Prisma client generation
+  succeeded after the `effect` override. `pnpm install --frozen-lockfile`
+  passed with the final lock. `pnpm audit --audit-level low` reported no
+  known vulnerabilities. On that final lockfile, `pnpm test` passed backend
+  78/78 and frontend 102/102; `pnpm test:e2e` passed 74/74;
+  `pnpm --filter @event-booking/backend test:postgres` passed 28/28;
+  `pnpm lint`, `pnpm typecheck`, and `pnpm build` passed. The remaining P6-02
+  evidence gap is a remote GitHub Actions run and deliberate-failure workflow
+  validation; the card remains Partial. These are local checks only.
+
 ### P6-03 — Accessibility, compatibility, and performance review
 
-- **Status:** In progress on `feature/phase-6-ci`
+- **Status:** Implemented—unverified on `feature/phase-6-ci`; manual
+  keyboard/contrast/reflow review remains open
 - **Outcome:** make discovery, sign-up, and event administration clear and
   trustworthy across supported devices while improving accessibility.
 - **UI:** give Create account and Admin portal visible actions; route admins to
@@ -2040,8 +2811,9 @@ src/http/security-config.spec.ts` passed 6 tests. Assertions verify
   bootstrap credentials, tokens, private user data, or fabricated booking
   success.
 - **Dependencies:** P5 routes/forms and P6 security controls are present in the
-  current branch. P6-02 audit/PostgreSQL gates remain blocked externally but do
-  not affect this frontend contract slice. Real/demo event seeding and the
+  current branch. P6-02 local audit/PostgreSQL gates now pass; remote Actions
+  verification remains open but does not affect this frontend contract slice.
+  Real/demo event seeding and the
   past-event photo gallery are explicitly deferred to the next card.
 
 #### Execution plan and rationale (2026-12-12; before P6-03 code changes)
@@ -2151,14 +2923,69 @@ src/http/security-config.spec.ts` passed 6 tests. Assertions verify
   No manual browser/device review was available. Red-Green commit chronology is
   being recorded in separate commits; this worktree is not pushed.
 
-### P6-04 — Curated event listings and past-event gallery
+#### P6-03 follow-up plan: preserve results while refreshing (2026-12-12)
 
-- **Status:** Not started
+- **Observed gap:** the existing `App > keeps current discovery events visible
+while category results refresh` test fails because the UI replaces existing
+  cards with the initial-load skeleton and reports “Loading events” during a
+  category refresh.
+- **Acceptance:** (1) initial load with no result page shows the existing
+  loading skeleton; (2) category, filter, page, or retry refresh keeps the
+  last successful event cards visible; (3) the in-flight state is announced as
+  “Updating events” and the results container remains `aria-busy`; (4) a
+  successful response replaces the cards and ends the busy status; (5) a
+  failed refresh shows the existing safe error/retry state without losing the
+  last successful cards.
+- **Affected files/layers:** `frontend/src/events/EventDiscoveryPage.tsx` and
+  its existing `frontend/src/App.test.tsx` acceptance test. No API contract,
+  database, auth, or navigation change.
+- **Security/reliability:** public event names remain React-rendered text;
+  no additional data or token is introduced. Keep loading/error announcements
+  accessible, prevent stale response state via the existing AbortController,
+  and preserve bounded API query behavior.
+- **TDD evidence:** the existing focused test has a behavioral Red in the
+  2026-12-12 `pnpm test` run. Rerun it alone before production edits, then the
+  same focused test, the related frontend component tests, full frontend suite,
+  lint/typecheck/build, and `git diff --check` after the change.
+- **Alternative/trade-off:** show a small update status and retain the current
+  cards rather than clearing the page for every query. This avoids a perceived
+  empty-page flash while making refresh progress explicit; a first visit still
+  needs the skeleton because there is no prior page to retain.
+- **Rollback/risk:** revert the view-state rendering change to restore the
+  current clear-and-reload behavior. No persistence or migration effect.
+- **Red:**
+  `pnpm --filter @event-booking/frontend exec vitest run src/App.test.tsx -t
+'keeps current discovery events visible while category results refresh'
+--reporter=dot` failed behaviorally: the test expected the retained event
+  and “Updating events”, but the page rendered “Loading events…” and removed
+  the previous result set.
+- **Green:** after rendering a refresh status separately from the initial
+  skeleton and retaining the last successful cards during refresh/error, the
+  same focused command passed (1 test). `pnpm --filter
+@event-booking/frontend exec vitest run src/App.test.tsx --reporter=dot`
+  passed all 33 tests.
+- **Refactor/broader verification:** no independent refactor was needed for
+  this small rendering change. Full frontend suite/lint/typecheck/build and
+  accessibility review remain part of the phase release check; do not mark the
+  overall card Verified until those checks and manual review are complete.
+
+### P6-04 — Curated event listings, category discovery, and admin verification
+
+- **Status:** Partial on `feature/phase-6-ci`; archived-events view/API and
+  refresh-state defects are fixed and locally verified; remaining P6-04
+  catalog/browser checks and P6-02 release gates remain open
 - **Outcome:** prevent an empty discovery page and give attendees a concrete,
   visually rich catalog across event categories.
-- **Scope:** add 5–8 accurately sourced events taking place in India to the
-  existing event catalog and a separate past-event showcase with licensed,
-  attributed photographs. Preserve the current API schema and booking flow.
+- **Scope:** provide at least three accurately sourced upcoming events for
+  each existing category (`CONCERT`, `CONFERENCE`, `SPORTS`, `THEATRE`,
+  `OTHER`), with distinct card presentation and a prominent, accessible
+  category selector including “All events”. Keep category filtering combined
+  with existing search/date/price filters and pagination. Retain the separate
+  past-event showcase with licensed, attributed photographs. Verify the
+  existing protected admin create/update/archive/add-inventory journey against
+  the assessment contract and repair evidenced gaps within this card. Preserve
+  current API/schema and booking flow unless evidence demonstrates a defect
+  that requires a separately planned change.
 - **Product truth:** event names/dates/venues must match primary or reliable
   sources. Because this platform is not an organizer/ticket-provider API, any
   seeded inventory and INR price are clearly labeled as demonstration
@@ -2166,20 +2993,306 @@ src/http/security-config.spec.ts` passed 6 tests. Assertions verify
   organizer availability. Past gallery cards are informational and never
   bookable.
 - **Dependencies/decision:** validate event facts and image licenses before
-  adding assets; use the existing category allowlist. No payment integration,
+  adding assets; use the existing category allowlist. Technology/AI listings
+  belong to `CONFERENCE`, and comedy listings belong to `THEATRE`; do not add a
+  category without a domain decision and migration. No payment integration,
   external booking, or fabricated social proof. The content can be local seed
-  data only if it is safe, repeatable, and does not run automatically against
-  production.
-- **Verification:** tests for catalog parsing/seed repeatability and correct
-  public listing/category/date/price presentation; verify image attribution and
-  exact event source links. A live PostgreSQL run remains required to claim
-  seeded persistence; do not claim live inventory or official ticketing.
+  data only if safe, repeatable, and never run automatically against
+  production. Payments are absent from the supplied PDF and remain out of
+  scope.
+- **Verification:** test catalog coverage/seed repeatability, category
+  selection, combined filters, pagination, truthful public
+  listing/category/date/price presentation, and protected admin create,
+  update, archive, and inventory operations. Verify image attribution and
+  source links. PostgreSQL is required to claim seeded persistence; do not
+  claim official ticketing or live organizer inventory.
+
+#### P6-04 follow-up plan: admin archived-event view and refresh states (2026-12-12)
+
+- **Evidence:** current HTTP test `EventsController > lists archived events,
+including past events, only for admins` fails because the documented
+  `GET /api/events/archived` route is absent. The existing frontend test for
+  admin archived history also fails because the view is not present. A new
+  filter-refresh test is ambiguous because it queries a generic `status` role
+  shared with the test router's `<output>`; refine it to assert the exact
+  “Refreshing event list” message before using its behavioral Red.
+- **Acceptance:** (1) implement the already documented LLD contract: paginated
+  `GET /api/events/archived`, admin-only with the existing route guard and
+  throttling, `isArchived=true`, `archivedAt DESC, id ASC`, response allowlist
+  plus ISO `archivedAt`, no owner/internal state, and existing page bounds.
+  (2) The admin page can switch between upcoming and archived history; archived
+  cards show their archived time and expose no edit/add-seats/archive controls.
+  (3) Applying active-event filters retains the last successful results,
+  announces refresh, and marks the list busy; initial load keeps its loading
+  state. (4) An archived row with a missing timestamp fails explicitly rather
+  than returning a fabricated timestamp. (5) attendee and anonymous access
+  remain 403/401 respectively; no schema migration or permanent-delete action.
+- **Affected layers:** `EventsController`/`EventsService`, bounded query DTO,
+  backend HTTP fake-Prisma fixture and tests; frontend admin API client,
+  `AdminEventsPage`, and focused UI/API-client tests. No browser contract
+  outside the existing LLD and current tests changes.
+- **Security/reliability:** protected assets are archived event records and
+  administrative history. The Nest class-level JWT/role/throttler guards are
+  the authority; the UI switch is not access control. Use parameterized Prisma
+  filters, strict existing pagination DTO, stable ordering, an explicit
+  response allowlist, and no booking owner data. Preserve AbortController
+  cancellation and current results during refresh.
+- **Test-first:** first repair the ambiguous UI assertion to target the exact
+  status text, then run it against the current code and observe that the
+  refresh status is missing. Run the existing archived UI test and HTTP test
+  before production edits to capture their behavioral failures. Implement the
+  smallest backend/API/UI behavior, rerun the same tests, then run service/API
+  tests, frontend suite, lint/typecheck/build, and `git diff --check`.
+  PostgreSQL verification remains a separate required boundary and must be
+  rerun once the isolated database is available.
+- **Alternatives/trade-offs:** keep history under the existing Admin events
+  page and REST module instead of adding a new application or permanently
+  deleting records. Use a separate archived response type because `archivedAt`
+  is required there but absent from public upcoming responses.
+- **Migration/rollback:** no schema change. Revert the endpoint, client, and
+  view together if the contract implementation fails verification; archived
+  rows remain preserved in the database.
+- **Red:** the initial full frontend run exposed the two P6-04 UI failures.
+  After refining the generic `role=status` query to target the exact text,
+  `pnpm --filter @event-booking/frontend exec vitest run
+src/events/AdminEventsPage.test.tsx -t 'keeps the current admin results
+visible while a filter refresh is pending' --reporter=dot` failed because
+  “Refreshing event list” was absent. The archived-view test failed because
+  the “Archived events” control was absent. The prior full HTTP run failed
+  `EventsController > lists archived events, including past events, only for
+admins` with `404` instead of `401`, proving the documented API route was
+  missing.
+- **Green:** after adding the protected paginated service route, allowlisted
+  admin client, archived-history view, and stale-while-refresh list state, the
+  focused UI tests passed (2/2), the full `AdminEventsPage.test.tsx` passed
+  (12/12), and `pnpm test` passed backend 78/78 plus frontend 102/102.
+  `pnpm test:e2e` passed 73/73, including role denial and the archived page.
+  `pnpm --filter @event-booking/backend test:postgres` passed 28/28, including
+  a PostgreSQL-backed archived-only, stable newest-first pagination check.
+- **TDD boundary:** the missing endpoint's HTTP Red preceded implementation
+  and its existing test now passes. The additional PostgreSQL pagination
+  assertion was added after the implementation as stronger persistence-boundary
+  evidence; it is not claimed as a separate Red-Green sequence. No migration was
+  needed. `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `git diff --check`
+  passed after correcting a compile-time union-narrowing issue; that compile
+  issue was not counted as a behavioral Red.
+- **Security review/result:** archived reads stay under the existing
+  `JwtAuthGuard`, `RolesGuard`, and route throttler. Query parameters use the
+  bounded pagination DTO; Prisma filters archived rows and sorts by archive
+  timestamp then ID; responses copy only event summary fields and
+  `archivedAt`. Missing archive timestamps raise an explicit server error.
+  Current P6-04 remains Partial because broader catalog evidence and live
+  browser/accessibility review remain incomplete. The dependency audit is now
+  clean; production deployment gates remain open pending the queued P7 phase.
+
+#### Execution plan and rationale (2026-12-12; before P6-04 code changes)
+
+- **Selected scope:** seven event records for 2027 (Tata Mumbai Marathon,
+  Jaipur Literature Festival, Lollapalooza India, New Delhi World Book Fair,
+  India Art Fair, Weverse Con India, Hero Indian Open); a local-only repeatable
+  seed command; richer event cards with primary-source links and visible demo
+  inventory/price disclosure; a non-bookable past-events gallery with two
+  locally hosted, freely licensed event photos and attribution; and a live
+  `Asia/Kolkata` footer clock. No payments, official ticket sales, event
+  organizer API, new booking status, or schema/API field is in scope.
+- **Evidence and acceptance:** all seven upcoming dates/venues are backed by
+  official organizer, governing body, government, or ticket-provider sources:
+  [Tata Mumbai Marathon](https://tatamumbaimarathon.procam.in/race-categories/marathon/faqs),
+  [Jaipur Literature Festival organizer](https://twagateway.com/jlf2027/),
+  [Lollapalooza India](https://www.lollaindia.com/),
+  [New Delhi World Book Fair / National Book Trust](https://www.nbtindia.gov.in/ndwbf2027/index.html),
+  [India Art Fair](https://indiaartfair.in/events-2026),
+  [Weverse Con via BookMyShow support](https://support.bookmyshow.com/support/solutions/folders/4000042209/page/1),
+  and [Hero Indian Open / DP World Tour](https://www.europeantour.com/dpworld-tour/news/articles/detail/hero-indian-open-dates-announced-on-2027-dp-world-tour-schedule/).
+  Use event start dates and source-listed venue only; where official times are
+  TBD, display date-only and do not claim the local demo price or inventory is
+  official. Acceptance: seven records are created idempotently only by an
+  explicit guarded local/test command; cards expose category, date/city,
+  source, ₹ price, remaining demo seats, and a clear simulation notice; booking
+  decrements demo inventory through the existing transaction; gallery cards
+  have no booking control; footer clock updates every second in IST.
+- **Past-photo evidence/licensing:** the Jaipur photo is Vikas Tanwar,
+  [Priyambada Jayakumar at Jaipur Literature Festival 2026](https://commons.wikimedia.org/wiki/File:Priyambada_Jayakumar_Jaipur_Literature_Festival_2026.jpg),
+  CC BY-SA 4.0; the Mumbai photo is Rudolph A. Furtado,
+  [Amateur Runners in Tata Mumbai Marathon 2024](https://commons.wikimedia.org/wiki/File:Amateur_Runners_in_Tata_Mumbai_Marathon_2024.jpg),
+  CC BY 4.0. Keep author, event, source-page and license links visible; do not
+  imply the platform hosted the event or that a subject endorses it.
+- **Affected layers/files:** standalone backend demo seed script and package
+  command; frontend event metadata, cards/discovery page, past-gallery
+  component/data, and footer clock; focused backend seed and frontend tests;
+  README, event content/attribution note, current status, audit, and this card.
+  Browser -> existing `/api/events` -> Postgres seeded rows -> existing
+  booking endpoint/transaction; source and imagery metadata are static
+  presentation data keyed by event code. Gallery is local static content.
+- **Security/privacy/abuse:** seeded rows contain public event facts only; the
+  seed refuses non-loopback or unapproved database names, never deletes rows,
+  never alters existing records, and is never run automatically. Existing
+  runtime DTOs, admin/attendee role guards, bounded listing, rate limits,
+  owner checks, and atomic inventory remain the trust boundary. Images are
+  checked-in assets; links use safe external-link attributes. Avoid personally
+  identifying captions and third-party cookies/tracking.
+- **TDD/verification:** first add a failing UI assertion for source-linked cards
+  and demo ticket disclosure, run it to record a behavioral Red, then implement
+  the cards and rerun. Add guarded seed integration coverage for repeated runs
+  and existing custom event preservation before implementing the seed script;
+  run on disposable PostgreSQL only. Verify admin and attendee booking against
+  local Postgres, all category/filter/date behavior, footer clock with fake
+  timers, image attribution, lint/typecheck/build, and diff checks. Capture no
+  artificial proof or live ticket availability.
+- **Alternatives/trade-offs:** local explicit seed data gives the real API and
+  booking transaction concrete records for a demo while avoiding an external
+  provider integration and new schema. We do not hotlink copyrighted event
+  posters; the future catalog uses original CSS artwork and source links.
+  Gallery assets are licensed, self-hosted image files so CSP and third-party
+  availability are not weakened. Repeating an explicit seed uses stable codes
+  and `skipDuplicates`; it will not overwrite admin edits.
+- **Failure/rollback:** if facts or license terms change, remove the affected
+  catalog entry/photo and rerun the explicit seed; no production rows are
+  touched. Remove only rows with these demo event codes from the local demo DB
+  if rollback is needed. No migration is planned.
+
+#### Revised execution plan (2026-12-12; before category expansion)
+
+- **Reason for revision:** the current seven seeded listings cluster around
+  music, sport, books, and art, while category selection is hidden inside the
+  advanced search disclosure. That does not satisfy the user-approved request
+  for visibly varied listings and quick category browsing.
+- **Acceptance criteria:** (1) retain the fixed five-category enum and show at
+  least three distinct, date/source-verified upcoming events in every
+  category; technology/AI appears under conference and comedy appears under
+  theatre. (2) A visible “All events” default and category controls update the
+  public API query, show the active selection/result count, preserve other
+  filters, pagination, loading/error/empty states, and work by keyboard. (3)
+  Each curated card has truthful source facts, demo price/inventory disclosure,
+  and meaningful category-specific artwork without blurred/illegible content.
+  (4) Demo seed is guarded, repeatable, preserves admin edits/custom rows, and
+  does not run on startup/deploy. (5) existing admin role checks and create,
+  update, archive, and add-seats operations are verified; fix only an
+  evidenced gap that blocks the PDF workflow. (6) past-event gallery remains
+  attributed and non-bookable. (7) No payment feature is added because the PDF
+  defines no payment requirement.
+- **Affected layers/contracts:** frontend discovery filter and card rendering;
+  stable-code catalog metadata; explicit local/test seed fixture set; focused
+  UI and PostgreSQL-backed seed/admin tests as the boundary requires; event
+  content, requirements/status/audit/README docs. Keep the category API query
+  parameter and DB enum unchanged. Browser -> `GET /api/events/search` with
+  existing category enum -> Postgres; booking stays on existing atomic API.
+- **Protected assets/trust boundaries:** public event facts are untrusted
+  display content; admin mutation requires JWT role authorization in backend,
+  never frontend visibility alone. Validate source facts and URLs, render text
+  through React, keep demo inventory explicit, and constrain seed command to
+  approved loopback databases. Preserve bounded search, throttling, booking
+  ownership, and inventory transaction behavior.
+- **Test-first sequence:** first add a focused failing UI test for visible
+  category selection and filter composition; run and record the behavioral
+  failure, then implement and rerun. Before expanding fixture count, add a
+  failing PostgreSQL assertion for minimum coverage by category and idempotent
+  preservation, run on disposable PostgreSQL, implement, then rerun. If the
+  admin gap audit reveals missing behavior, stop and add a separate scoped
+  card/plan before changing that behavior. Final checks include focused and
+  broader frontend/backend suites, PostgreSQL suite, lint/typecheck/build, and
+  diff/status review. Do not claim a live browser journey absent browser
+  evidence.
+- **Trade-offs and alternatives:** retain the existing category enum and use
+  visual category chips plus grouped cards instead of introducing a broader
+  taxonomy requiring schema/API migration. Use curated, sourced local fixtures
+  rather than scraping or fabricating listings; synthetic local price and
+  capacity remain explicitly labeled. Category chips duplicate the advanced
+  category select slightly, but make the main discovery action visible and
+  fast; both controls must synchronize.
+- **Risk/rollback:** event schedules can change; each listing links to its
+  organizer/source and the catalog note records its checked date. Stable seed
+  codes and `skipDuplicates` make additions additive; no automatic deletion or
+  migration. Remove only the added demo codes from the local demo DB if
+  reverting. Existing organizer records and edits are preserved.
+- **Documentation:** update the event catalog/source table and design note,
+  this card's actual evidence/status, current status, audit, security audit,
+  and README after verification. Explain query flow, trade-offs, failure
+  states, security boundaries, and learner examples; record only observed
+  results.
+
+#### P6-04 follow-up slice plan: close the verified seed/schema mismatch
+
+- **Evidence and acceptance:** the first full guarded PostgreSQL run applied
+  migrations and passed 24 of 25 tests; the seed integration test exposed
+  `DEMO-GRADE-CRICKETER-27`, longer than the schema's `VarChar(20)` limit.
+  Add a focused catalog assertion that every event code is at most 20
+  characters, observe it fail against the current data, then shorten the code
+  while retaining its uniqueness. Rerun the focused static test and complete
+  PostgreSQL suite; then run the guarded demo seed and verify 15 rows, at
+  least three per existing category, repeatability, and public API visibility.
+- **Requirements review:** use the assessment traceability table and existing
+  implementation-plan evidence to map registration/login, JWT/role checks,
+  event create/list/search/update/delete, booking, add-seats, booking history,
+  cancellation, inventory rules, and frontend routes to the actual API/UI and
+  persistence tests. Update audit wording only where the current checkout
+  evidence differs. Preserve `Implemented—unverified` where live browser or
+  required commit chronology is absent; do not turn documentation into a
+  claim of verification.
+- **Affected files/layers:** demonstration catalog and catalog unit test;
+  guarded PostgreSQL seed integration; README setup/test notes; requirement
+  audit, status, and this card. No API/schema/product contract changes are
+  planned.
+- **Security and operations:** keep demo seeding restricted to approved
+  loopback/test databases; keep admin provisioning controlled and server-side;
+  exercise auth/ownership guards and database constraints only through their
+  existing tests. No production database or data is touched.
+- **Verification order:** catalog unit Red, then Green; PostgreSQL seed
+  integration against disposable loopback DB; existing backend HTTP,
+  PostgreSQL persistence, frontend, lint/typecheck/build checks as appropriate;
+  `git diff --check`. Do not claim complete live browser acceptance.
+- **Decision/trade-off:** shorten the one synthetic stable event code instead
+  of widening the database schema because event codes are opaque demo keys and
+  the schema/API bound is already accepted and enforced. This keeps the
+  migration and external contract unchanged.
+- **Rollback:** restore the prior fixture code only if the schema limit is
+  deliberately revised in a separately planned migration; no data migration
+  is involved.
+
+#### P6-04 admin seed template safety plan (2026-12-12; before template edit)
+
+- **Scope/acceptance:** remove sample admin email/password values from tracked
+  `backend/.env.example`, leaving both explicit seed variables empty. Keep the
+  accepted local-only seed behavior: first invocation creates the configured
+  admin, and a deliberate rerun synchronizes (resets) that account's password
+  to the configured value; the seed refuses to promote an attendee.
+- **Evidence:** static review found copyable admin defaults in the tracked
+  template and README text that called the sample email the local username.
+  The explicit seed reset behavior is already recorded in the P5-03 accepted
+  plan and integration test; changing it here would alter that policy, so this
+  slice makes its impact clear instead of silently changing behavior.
+- **Affected layers/flow:** `.env.example` contains blank names only;
+  `environment-configuration.md` and README explain operator setup and reset
+  semantics. The seed code, schema, database, public registration contract,
+  and API remain unchanged.
+- **Security review:** the protected asset is admin access. The local operator
+  sets unique credentials in ignored `backend/.env` and explicitly invokes the
+  seed against the guarded loopback database. No credential is committed,
+  printed, or placed in a screenshot. Never run the local provisioning command
+  against production.
+- **Verification/TDD applicability:** config/documentation-only correction;
+  no behavior Red-Green test is appropriate. Verify the template has blank
+  admin credential assignments, README accurately describes explicit seed and
+  password synchronization, formatting passes, and `git diff --check` passes.
+  Do not inspect `.env` values.
+- **Trade-off/rollback:** an empty template requires an operator to configure
+  credentials before explicitly seeding, avoiding insecure copy-and-run admin
+  access. Reverting the template/docs is straightforward and has no data or
+  migration effect.
+- **Result:** removed the sample admin values; an `awk` check confirmed both
+  assignments are blank without reading any ignored `.env` file. README and
+  environment configuration now state that rerunning the local seed synchronizes
+  (resets) the selected existing ADMIN's password. Prettier checks and
+  `git diff --check` pass. No seed was run and no database was modified.
 
 ### P7-01 — Deployment and live operations
 
 - **Status:** Not started
-- **Scope decision:** deployment is optional in the PDF; the user has asked to
-  include a deployment phase. Hosting and actual public release remain undecided.
+- **Scope decision:** deployment is optional in the PDF; the user selected
+  Vercel and asked to deploy after the current code, documentation, and GitHub
+  work is complete. Do not start P7 before P6 is ready. A managed database
+  provider/region and production operations still require explicit decisions
+  and evidence.
 - **Outcome:** safely expose the verified product and operate it responsibly.
 - **UI:** production frontend uses HTTPS, correct API origin, no development
   banner, dead links, test fixture data or debug controls.

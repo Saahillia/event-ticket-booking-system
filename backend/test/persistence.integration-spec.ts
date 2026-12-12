@@ -70,6 +70,7 @@ describe('PostgreSQL persistence constraints', () => {
 
   it('reports readiness for a live PostgreSQL connection and degrades when it is unavailable', async () => {
     expect(await prisma.isHealthy()).toBe(true);
+    expect(await prisma.isSchemaReady()).toBe(true);
 
     const configuredTestUrl = process.env.DATABASE_URL;
     process.env.DATABASE_URL =

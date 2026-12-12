@@ -2,24 +2,48 @@
 
 **Updated:** 2026-12-12
 
+## Latest verification snapshot (2026-12-12)
+
+This snapshot supersedes earlier test counts recorded below for the current
+Phase 6 worktree. `pnpm install --frozen-lockfile` passed. `pnpm test` passed:
+backend unit tests 78/78 and
+frontend tests 102/102. `pnpm test:e2e` passed 74/74. The guarded PostgreSQL
+suite passed 28/28, including the archived-event stable pagination check.
+`pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm audit --audit-level low`
+passed; the dependency audit reported no known vulnerabilities after locking
+patched `effect@3.22.1` and `minimatch@11.0.10`. There is no remote GitHub
+Actions run, complete browser/API/database journey, production deployment,
+screenshot set, or final test report. Local software checks pass; public
+release remains blocked by Vercel/API routing, provider/region and secret/role
+choices, shared rate limiting, operational controls, and remote CI evidence.
+
+The detailed phase snapshots below preserve their original evidence chronology
+and may contain older counts or branch-specific states. Use this latest
+snapshot and each work item's most recent evidence as current status.
+
 This file records verified progress and separates working foundation from
 planned functionality. It contains no local environment values or credentials.
 
 ## Current phase
 
 **P6 is in progress on `feature/phase-6-ci`**, created from pushed P5 commit
-`a088374`. P6-02's CI workflow is Partial: local non-DB checks pass, but the
-isolated PostgreSQL server is unavailable, the dependency audit detects a high
-Prisma-toolchain advisory, and no remote Actions run exists. P6-01 is Partial.
-Its implemented slices add API security headers and exact-origin CORS, generic
-unexpected-error responses, redacted structured error logs, server-generated
-request IDs, and Node HTTP header/request receipt timeouts. The OWASP evidence
-map is documented. `pnpm test` passed 147 unit/UI tests, the HTTP suite passed
-56 tests, and lint/typecheck/build passed. PostgreSQL integration is blocked by
-the unavailable local test server; the production audit still reports one
-high Prisma-transitive advisory and there is no remote Actions run. Production
-TLS/proxy, DB role review, and P4-02 history/cancellation integration remain
-open; no complete booking journey is claimed.
+`a088374`. P6-01 includes API security headers and exact-origin CORS, safe
+unexpected-error responses, redacted request logging/IDs, HTTP timeouts,
+schema-aware readiness, and a guarded local development runner. P4-02 is
+carried into this checkout. P6-04's archived-event endpoint/history and refresh
+states pass HTTP (74), PostgreSQL (28), and UI tests. P6-02's local CI constituents and
+dependency audit pass; no remote Actions run exists. Production TLS/proxy, DB
+roles, shared rate-limit storage, deployment routing, and complete browser
+journeys remain open.
+
+**Historical P5-03 follow-up snapshot:** the event editor opens
+inside the selected event card, scrolls into view, and focuses its first field.
+Admin event search/category filters reuse the existing search API; selecting
+`OTHER` in discovery explains what it includes. Enabled controls receive
+consistent pointer feedback. Frontend verification for this slice passed 99
+tests, lint, typecheck, and build. Ordering by “newest updated” is blocked
+until the owner chooses recent creation/edit time (`updatedAt`, requiring an
+API response change) or nearest event date (`startsAt`, current API behavior).
 
 P6-03 is Implemented—unverified. The public header makes account creation and
 the admin portal visible, successful admin login opens event management, and
@@ -34,6 +58,12 @@ not verify PostgreSQL persistence or a live browser/device accessibility
 review. P6-04 is planned to add sourced India event listings and a separate
 attributed, non-bookable past-event gallery; seeded availability/prices must
 be labeled as demonstration reservations, not official tickets.
+
+## Earlier phase snapshots (historical)
+
+The phase-specific details below preserve evidence from the branch/checkpoint
+at which they were recorded. For the current checkout, the latest snapshot at
+the top of this file supersedes older test counts and integration statements.
 
 P5-01 through P5-03 are committed and pushed on
 `feature/phase-5-frontend` (`a088374`). Repeated verification passed:
@@ -66,11 +96,12 @@ decrement, booking-time price snapshot, a dedicated write limit, and reusable
 frontend booking components. API behavior and PostgreSQL concurrency,
 rollback, and price-snapshot behavior are verified. The P4-02 API contract is
 now selected: bounded newest-first pages and the same generic 404 for missing
-and non-owned booking IDs. Its backend implementation is in the isolated Phase
-4 worktree; HTTP tests pass there, but PostgreSQL transaction checks are blocked
-because `127.0.0.1:55432` is unavailable. This does not make the application
-production-ready: the limiter is single-process in-memory and combined browser
-journeys remain unverified.
+and non-owned booking IDs. Its implementation is carried into this P6 checkout
+and the current P6 checkout carries these routes forward; the latest guarded
+PostgreSQL suite passes 28 tests. The work item remains
+Implemented—unverified because assessment-required test-first commit chronology
+is not inspectable. The limiter is single-process in-memory and combined
+browser journeys remain unverified.
 
 P5-01 adds `/`, `/events`, `/login`, `/register`, and a not-found route;
 registration/login call the real auth endpoints through a runtime-checked
@@ -78,9 +109,9 @@ client. The access token and user stay in React memory, expire with the token,
 and are cleared on sign-out or reload. The client copies only allowlisted
 response fields into session state. This is not a full browser journey against
 a live backend. P5-02 and P5-03 are implemented as separate serial cards.
-P5-02 calls the recorded P4-02 contract, but that backend route is not
-integrated into this branch; a live attendee history journey cannot run until
-those backend changes are carried forward.
+P5-02 uses the recorded P4-02 contract. Its backend route is now carried into
+the current P6 checkout, but a live attendee browser journey against the API
+and PostgreSQL has not been run.
 
 See the [assessment and repository audit](project-audit.md) for a
 requirement-by-requirement point-in-time implementation status and prioritized
@@ -125,11 +156,11 @@ P5-03 implementation and verification evidence.
 - Auth registration/login persistence is verified against PostgreSQL with
   Argon2id hashes, normalized unique email, safe DTOs, and token issuance.
   The admin seed is implemented but has not been run.
-- Public event listing/search is verified in P3-02; P4-01 booking API/form
-  components are verified. P5-02 attendee and P5-03 admin frontend journeys
-  are implemented—unverified in this worktree. P4-02 history/cancellation
-  remains unintegrated from its Phase 4 worktree. Shared production rate-limit
-  storage and deployment controls are not complete.
+- Public event listing/search, booking, booking history/cancellation, and
+  archived-event history are present in the current checkout; the current
+  unit/UI, HTTP, and PostgreSQL suites pass. Their assessment TDD chronology
+  and a complete live browser journey remain unverified. Shared production
+  rate-limit storage and deployment controls are not complete.
 - P3-02 checkpoint checks passed: backend unit/module tests (51), mocked HTTP
   tests (40), frontend tests (33), and PostgreSQL integration tests (17).
   Backend/frontend typechecks and builds passed; frontend lint passed and
@@ -173,21 +204,18 @@ P5-03 implementation and verification evidence.
   lint still reports two pre-existing `unbound-method` warnings in
   `app.controller.spec.ts`. See the P3-01 card for exact commands and scope.
 
-## Next recommended work
+## Earlier recommended work (historical)
 
 1. Implement P6-04's sourced event listings and attributed past-event gallery
    on the current P6 branch; keep demo availability and prices clearly
    distinguished from official ticket inventory.
-2. Carry the P4-02 implementation and docs onto `feature/phase-5-frontend`
-   after resolving its PostgreSQL test database gap; then run the combined
-   backend/frontend attendee journey.
-3. Review P5 implementation and provide the assessment-required separate
+2. Review P5 implementation and provide the assessment-required separate
    test/implementation commits only when authorized; do not invent history.
-4. Resolve/verify the existing `@nestjs/jwt@11.0.2` peer range warning against
+3. Resolve/verify the existing `@nestjs/jwt@11.0.2` peer range warning against
    installed NestJS 12 before production exposure.
-5. Confirm database URL roles: pooled runtime connection and direct migration
+4. Confirm database URL roles: pooled runtime connection and direct migration
    connection if the chosen Prisma Postgres setup provides both.
-6. Implement remaining features with TDD and follow the
+5. Implement remaining features with TDD and follow the
    [security baseline](../security/security-baseline.md).
 
 ## Evidence and reporting rules

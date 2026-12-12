@@ -147,6 +147,23 @@ describe('EventsController (e2e)', () => {
           return { count: 1 };
         },
       ),
+      findMany: vi.fn(async ({
+        where,
+        skip,
+        take,
+      }: {
+        where: { isArchived?: boolean };
+        skip: number;
+        take: number;
+      }) =>
+        [...events.values()]
+          .filter((event) => where.isArchived === undefined || event.isArchived === where.isArchived)
+          .sort((left, right) => (right.archivedAt?.getTime() ?? 0) - (left.archivedAt?.getTime() ?? 0) || left.id.localeCompare(right.id))
+          .slice(skip, skip + take),
+      ),
+      count: vi.fn(async ({ where }: { where: { isArchived?: boolean } }) =>
+        [...events.values()].filter((event) => where.isArchived === undefined || event.isArchived === where.isArchived).length,
+      ),
     },
   };
 
@@ -328,6 +345,36 @@ describe('EventsController (e2e)', () => {
       .send({ seats: 1 })
       .expect(400);
   });
+
+  it('lists archived events, including past events, only for admins', async () => {
+    const server = request(app.getHttpServer())
+    await server.get('/api/events/archived').expect(401)
+    await server
+      .get('/api/events/archived')
+      .set('Authorization', `Bearer ${attendeeToken}`)
+      .expect(403)
+
+    const created = await createEventRequest('ARCH-LIST-1')
+    const event = events.get(created.id)
+    if (!event) throw new Error('Expected the created event to be stored.')
+    event.startsAt = new Date(Date.now() - 60_000)
+    await server
+      .delete(`/api/events/${created.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200)
+
+    const response = await server
+      .get('/api/events/archived?page=1&limit=10')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200)
+
+    expect(response.body).toMatchObject({
+      data: [{ id: created.id, eventCode: 'ARCH-LIST-1', archivedAt: expect.any(String) }],
+      meta: { total: 1, page: 1, limit: 10, totalPages: 1 },
+    })
+    expect(response.body.data[0]).not.toHaveProperty('isArchived')
+    expect(response.body.data[0]).not.toHaveProperty('userId')
+  })
 
   it('adds a bounded positive inventory amount to a future active event', async () => {
     const created = await createEventRequest('SEATS-1');

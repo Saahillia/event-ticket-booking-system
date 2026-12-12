@@ -1,5 +1,9 @@
 import type { CreateEventFormData, EventFormFields } from './event.types'
-import type { EventSummary } from './events.api'
+import type {
+  ArchivedEventPage,
+  ArchivedEventSummary,
+  EventSummary,
+} from './events.api'
 
 export class EventManagementApiError extends Error {
   readonly statusCode: number
@@ -8,6 +12,40 @@ export class EventManagementApiError extends Error {
     super(message)
     this.name = 'EventManagementApiError'
     this.statusCode = statusCode
+  }
+}
+
+export async function fetchArchivedManagedEvents(
+  page: number,
+  limit: number,
+  accessToken: string,
+  signal: AbortSignal,
+): Promise<ArchivedEventPage> {
+  if (
+    !Number.isSafeInteger(page) || page < 1 || page > 10_000 ||
+    !Number.isSafeInteger(limit) || limit < 1 || limit > 50
+  ) {
+    throw new RangeError('Archived event pagination is outside the supported range.')
+  }
+
+  const parameters = new URLSearchParams({ page: String(page), limit: String(limit) })
+  const payload = await sendRequest(
+    `/api/events/archived?${parameters.toString()}`,
+    'GET',
+    undefined,
+    accessToken,
+    signal,
+  )
+  if (!isArchivedEventPage(payload)) {
+    throw new EventManagementApiError(
+      'The event service returned an invalid archived-events response.',
+      200,
+    )
+  }
+
+  return {
+    data: payload.data.map(toArchivedEventSummary),
+    meta: { ...payload.meta },
   }
 }
 
@@ -99,9 +137,10 @@ async function sendEvent(
 
 async function sendRequest(
   endpoint: string,
-  method: 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   body: unknown,
   accessToken: string,
+  signal?: AbortSignal,
 ): Promise<unknown> {
   const response = await fetch(endpoint, {
     method,
@@ -110,6 +149,7 @@ async function sendRequest(
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(signal ? { signal } : {}),
   })
   let payload: unknown
   try {
@@ -127,6 +167,45 @@ async function sendRequest(
     )
   }
   return payload
+}
+
+function isArchivedEventPage(value: unknown): value is ArchivedEventPage {
+  if (!isRecord(value) || !Array.isArray(value.data) || !isRecord(value.meta)) {
+    return false
+  }
+
+  const { total, page, limit, totalPages } = value.meta
+  return (
+    Number.isSafeInteger(total) && (total as number) >= 0 &&
+    Number.isSafeInteger(page) && (page as number) >= 1 &&
+    Number.isSafeInteger(limit) && (limit as number) >= 1 && (limit as number) <= 50 &&
+    Number.isSafeInteger(totalPages) && (totalPages as number) >= 0 &&
+    value.data.length <= (limit as number) &&
+    value.data.every(isArchivedEventSummary)
+  )
+}
+
+function isArchivedEventSummary(value: unknown): value is ArchivedEventSummary {
+  return (
+    isEventSummary(value) &&
+    'archivedAt' in value &&
+    typeof value.archivedAt === 'string' &&
+    Number.isFinite(Date.parse(value.archivedAt))
+  )
+}
+
+function toArchivedEventSummary(value: ArchivedEventSummary): ArchivedEventSummary {
+  return {
+    id: value.id,
+    eventCode: value.eventCode,
+    name: value.name,
+    venue: value.venue,
+    category: value.category,
+    startsAt: value.startsAt,
+    ticketPrice: value.ticketPrice,
+    availableTickets: value.availableTickets,
+    archivedAt: value.archivedAt,
+  }
 }
 
 function isEventSummary(value: unknown): value is EventSummary {

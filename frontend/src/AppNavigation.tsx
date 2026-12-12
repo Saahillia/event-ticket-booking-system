@@ -28,12 +28,12 @@ export default function AppNavigation() {
         >
           Events
         </Link>
-        {session?.user.role !== 'ADMIN' && (
+        {!session && (
           <Link
             className="rounded-full px-3 py-2 text-emerald-950 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-emerald-800"
-            to="/admin/events"
+            to="/login"
           >
-            Admin portal
+            Admin sign in
           </Link>
         )}
         {session ? (

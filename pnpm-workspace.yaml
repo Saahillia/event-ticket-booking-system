@@ -2,7 +2,10 @@ packages:
   - backend
   - frontend
 allowBuilds:
-  '@prisma/engines': true
+  "@prisma/engines": true
   argon2: true
   esbuild: true
   prisma: true
+overrides:
+  effect: 3.22.1
+  minimatch: 11.0.10

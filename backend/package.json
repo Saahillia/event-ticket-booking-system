@@ -8,13 +8,14 @@
   "type": "module",
   "scripts": {
     "build": "nest build",
-    "dev": "nest start --watch",
+    "dev": "node scripts/dev-local.mjs",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
-    "start:dev": "nest start --watch",
-    "start:debug": "nest start --debug --watch",
+    "start:dev": "node scripts/dev-local.mjs",
+    "start:debug": "node scripts/dev-local.mjs --debug",
     "start:prod": "node dist/main",
     "prisma:generate": "prisma generate",
+    "seed:demo-events": "tsx prisma/seed-demo-events.ts",
     "lint": "oxlint --type-aware src/ test/",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -23,9 +24,6 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts"
-  },
-  "prisma": {
-    "seed": "node --import tsx prisma/seed.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

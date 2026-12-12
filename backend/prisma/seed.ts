@@ -19,8 +19,14 @@ async function seed() {
     where: { email: credentials.email },
   });
 
+  if (existing && existing.role !== Role.ADMIN) {
+    throw new Error(
+      'Cannot provision administrator: the configured email belongs to a non-admin account.',
+    );
+  }
+
+  const passwordHash = await hashPassword(credentials.password);
   if (!existing) {
-    const passwordHash = await hashPassword(credentials.password);
     await prisma.user.create({
       data: {
         email: credentials.email,
@@ -30,7 +36,11 @@ async function seed() {
     });
     console.log('Initial administrator account created.');
   } else {
-    console.log('Initial administrator account already exists.');
+    await prisma.user.update({
+      where: { email: credentials.email },
+      data: { passwordHash },
+    });
+    console.log('Initial administrator credentials synchronized.');
   }
 }
 

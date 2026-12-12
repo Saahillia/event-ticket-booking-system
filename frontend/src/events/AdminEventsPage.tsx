@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router'
 import AppNavigation from '../AppNavigation'
 import { useSession } from '../auth/session-context'
@@ -11,9 +11,10 @@ import {
   archiveManagedEvent,
   createManagedEvent,
   EventManagementApiError,
+  fetchArchivedManagedEvents,
   updateManagedEvent,
 } from './event-management.api'
-import { EventsApiError, fetchEvents, type EventSummary } from './events.api'
+import { EVENT_CATEGORIES, EventsApiError, fetchEvents, type EventCategory, type EventSummary } from './events.api'
 import { formatIndiaDateTime } from '../india-time'
 import AppFooter from '../AppFooter'
 
@@ -22,6 +23,8 @@ type EditorState = 'create' | { event: EventSummary } | null
 export default function AdminEventsPage() {
   const { session, endSession } = useSession()
   const [events, setEvents] = useState<EventSummary[]>([])
+  const [archivedEvents, setArchivedEvents] = useState<import('./events.api').ArchivedEventSummary[]>([])
+  const [showArchived, setShowArchived] = useState(false)
   const [totalPages, setTotalPages] = useState(0)
   const [pageNumber, setPageNumber] = useState(1)
   const [loading, setLoading] = useState(true)
@@ -32,6 +35,10 @@ export default function AdminEventsPage() {
   const [pending, setPending] = useState<string>()
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState<string>()
+  const [filterName, setFilterName] = useState('')
+  const [filterCategory, setFilterCategory] = useState<EventCategory | ''>('')
+  const [appliedFilters, setAppliedFilters] = useState<{ name?: string; category?: EventCategory }>({})
+  const editorRef = useRef<HTMLElement>(null)
 
   const loadEvents = useCallback(
     async (signal: AbortSignal) => {
@@ -39,10 +46,26 @@ export default function AdminEventsPage() {
       setLoading(true)
       setError(undefined)
       try {
-        const page = await fetchEvents({ page: pageNumber, limit: 50 }, signal)
-        if (!signal.aborted) {
-          setEvents(page.data)
-          setTotalPages(page.meta.totalPages)
+        if (showArchived) {
+          const page = await fetchArchivedManagedEvents(
+              pageNumber,
+              50,
+              session.accessToken,
+              signal,
+            )
+          if (!signal.aborted) {
+            setArchivedEvents(page.data)
+            setTotalPages(page.meta.totalPages)
+          }
+        } else {
+          const page = await fetchEvents(
+              { page: pageNumber, limit: 50, ...appliedFilters },
+              signal,
+            )
+          if (!signal.aborted) {
+            setEvents(page.data)
+            setTotalPages(page.meta.totalPages)
+          }
         }
       } catch (loadError) {
         if (signal.aborted) return
@@ -59,7 +82,7 @@ export default function AdminEventsPage() {
         if (!signal.aborted) setLoading(false)
       }
     },
-    [session, endSession, pageNumber],
+    [session, endSession, pageNumber, appliedFilters, showArchived],
   )
 
   useEffect(() => {
@@ -69,6 +92,16 @@ export default function AdminEventsPage() {
     void loadEvents(controller.signal)
     return () => controller.abort()
   }, [loadEvents, retry])
+
+  useEffect(() => {
+    if (!editor) return
+    const editorElement = editorRef.current
+    if (!editorElement) return
+    editorElement.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+    editorElement.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+      'input:not([type="hidden"]), select, textarea',
+    )?.focus()
+  }, [editor])
 
   if (!session) return <Navigate replace to="/login" />
   if (session.user.role !== 'ADMIN') return <Navigate replace to="/events" />
@@ -139,6 +172,15 @@ export default function AdminEventsPage() {
     else setItemErrors((current) => ({ ...current, [key]: message }))
   }
 
+  function toggleArchivedEvents() {
+    setError(undefined)
+    setPageNumber(1)
+    setLoading(true)
+    setShowArchived((current) => !current)
+  }
+
+  const currentEvents = showArchived ? archivedEvents : events
+
   return (
     <main className="min-h-screen bg-[#f7f4ec] px-5 py-5 text-stone-950 sm:px-8">
       <div className="mx-auto max-w-7xl">
@@ -153,19 +195,32 @@ export default function AdminEventsPage() {
                 Manage events
               </h1>
               <p className="mt-3 max-w-2xl text-stone-600">
-                Create and update upcoming listings, adjust inventory, or archive an event.
+                {showArchived
+                  ? 'Review archived event history. Archived listings cannot be changed or booked.'
+                  : 'Create and update upcoming listings, adjust inventory, or archive an event.'}
               </p>
             </div>
-            <button
-              className="rounded-xl bg-emerald-950 px-5 py-3 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
-              onClick={() => {
-                setError(undefined)
-                setEditor('create')
-              }}
-              type="button"
-            >
-              Create event
-            </button>
+            <div className="flex flex-wrap gap-3">
+              <button
+                className="rounded-xl border border-emerald-950/20 bg-white px-5 py-3 font-semibold text-emerald-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+                onClick={toggleArchivedEvents}
+                type="button"
+              >
+                {showArchived ? 'Upcoming events' : 'Archived events'}
+              </button>
+              {!showArchived && (
+                <button
+                  className="rounded-xl bg-emerald-950 px-5 py-3 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+                  onClick={() => {
+                    setError(undefined)
+                    setEditor('create')
+                  }}
+                  type="button"
+                >
+                  Create event
+                </button>
+              )}
+            </div>
           </div>
 
           {notice && <p className="mt-5 rounded-xl bg-emerald-50 p-4 text-emerald-950" role="status">{notice}</p>}
@@ -175,35 +230,80 @@ export default function AdminEventsPage() {
               <button className="mt-3 font-semibold underline" onClick={() => setRetry((value) => value + 1)} type="button">Retry</button>
             </div>
           )}
-          {editor && (
-            <section className="mt-8 rounded-2xl border border-stone-200 bg-white p-5 sm:p-8">
-              {editor === 'create' ? (
+          {!showArchived && editor === 'create' && (
+            <section aria-label="Create event form" className="mt-8 rounded-2xl border border-stone-200 bg-white p-5 sm:p-8" ref={editorRef}>
                 <EventForm
                   error={error}
                   isSubmitting={pending === 'event'}
                   mode="create"
                   onSubmit={submitEvent}
                 />
-              ) : (
-                <EventForm
-                  error={error}
-                  event={toFormRecord(editor.event)}
-                  isSubmitting={pending === 'event'}
-                  mode="edit"
-                  onSubmit={submitEvent}
-                />
-              )}
               <button className="mt-5 rounded-lg border border-stone-300 px-4 py-2 font-semibold" onClick={() => setEditor(null)} type="button">Close form</button>
             </section>
           )}
 
-          {loading && <p className="mt-8 rounded-xl bg-white p-6" role="status">Loading upcoming events…</p>}
-          {!loading && !error && events.length === 0 && !editor && (
-            <p className="mt-8 rounded-xl border border-stone-200 bg-white p-8 text-center">No upcoming events to manage.</p>
+          {loading && (
+            <p className="mt-8 rounded-xl bg-white p-6" role="status">
+              {currentEvents.length > 0
+                ? 'Refreshing event list'
+                : showArchived
+                  ? 'Loading archived events…'
+                  : 'Loading upcoming events…'}
+            </p>
           )}
-          {!loading && !error && events.length > 0 && (
+          {!loading && !error && currentEvents.length === 0 && !editor && (
+            <p className="mt-8 rounded-xl border border-stone-200 bg-white p-8 text-center">
+              {showArchived ? 'No archived events.' : 'No upcoming events to manage.'}
+            </p>
+          )}
+          {!showArchived && <form
+            aria-label="Filter managed events"
+            className="mt-8 grid gap-3 rounded-2xl border border-stone-200 bg-white p-4 sm:grid-cols-[1fr_16rem_auto] sm:items-end"
+            onSubmit={(submitEventFilter) => {
+              submitEventFilter.preventDefault()
+              setPageNumber(1)
+              setAppliedFilters({
+                name: filterName.trim() || undefined,
+                category: filterCategory || undefined,
+              })
+            }}
+          >
+            <label className="grid gap-2 text-sm font-semibold text-stone-700">
+              Search managed events
+              <input className="rounded-xl border border-stone-300 px-3 py-2.5 font-normal" onChange={(change) => setFilterName(change.target.value)} value={filterName} />
+            </label>
+            <label className="grid gap-2 text-sm font-semibold text-stone-700">
+              Filter category
+              <select aria-label="Filter managed events by category" className="rounded-xl border border-stone-300 px-3 py-2.5 font-normal" onChange={(change) => setFilterCategory(change.target.value as EventCategory | '')} value={filterCategory}>
+                <option value="">All categories</option>
+                {EVENT_CATEGORIES.map((category) => <option key={category} value={category}>{formatCategory(category)}</option>)}
+              </select>
+            </label>
+            <button className="rounded-xl bg-emerald-950 px-5 py-2.5 font-semibold text-white" type="submit">Apply filters</button>
+          </form>}
+          {showArchived && archivedEvents.length > 0 && (
+            <ul aria-busy={loading} aria-label="Archived events" className="mt-8 grid gap-5">
+              {archivedEvents.map((event) => (
+                <li className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-7" key={event.id}>
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <h2 className="text-xl font-semibold">{event.name}</h2>
+                      <p className="mt-1 text-sm text-stone-600">{event.eventCode} · {event.venue}</p>
+                      <p className="mt-2 text-sm text-stone-600">
+                        Archived {formatIndiaDateTime(event.archivedAt)}
+                      </p>
+                    </div>
+                    <time className="text-sm text-stone-600" dateTime={event.startsAt}>
+                      {formatIndiaDateTime(event.startsAt)}
+                    </time>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!showArchived && events.length > 0 && (
             <>
-            <ul aria-label="Upcoming events to manage" className="mt-8 grid gap-5">
+            <ul aria-busy={loading} aria-label="Upcoming events to manage" className="mt-8 grid gap-5">
               {events.map((event) => (
                 <li className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-7" key={event.id}>
                   <div className="flex flex-wrap items-start justify-between gap-4">
@@ -234,6 +334,18 @@ export default function AdminEventsPage() {
                         onSubmit={(seats) => void addSeats(event.id, seats)}
                       />
                     </div>
+                  )}
+                  {editor !== 'create' && editor?.event.id === event.id && (
+                    <section aria-label={`Edit ${event.name}`} className="mt-6 rounded-xl border border-emerald-900/15 bg-[#f7f4ec] p-4 sm:p-6" ref={editorRef}>
+                      <EventForm
+                        error={error}
+                        event={toFormRecord(editor.event)}
+                        isSubmitting={pending === 'event'}
+                        mode="edit"
+                        onSubmit={submitEvent}
+                      />
+                      <button className="mt-5 rounded-lg border border-stone-300 bg-white px-4 py-2 font-semibold" onClick={() => setEditor(null)} type="button">Close form</button>
+                    </section>
                   )}
                 </li>
               ))}
@@ -274,4 +386,8 @@ function isUnauthorized(error: unknown): boolean {
     (error instanceof EventManagementApiError || error instanceof EventsApiError) &&
     error.statusCode === 401
   )
+}
+
+function formatCategory(category: EventCategory): string {
+  return category.charAt(0) + category.slice(1).toLowerCase()
 }

@@ -31,10 +31,34 @@ caller, validates input, changes persistent state, and returns the result.
 On discovery cards, an anonymous visitor gets a sign-in link. An attendee gets
 the existing bounded `BookTicketsForm`; an administrator sees no attendee
 booking control. The form posts the requested integer ticket count with the
-memory-only bearer token. The server returns the actual booking receipt; on
-success, the page refreshes event availability from the events API. If the
-server returns an inventory conflict or the token has expired, the page shows
-the safe error and does not invent success.
+memory-only bearer token. The server returns the actual booking receipt; only
+then does the frontend show its confirmation dialog. It displays the persisted
+booking ID, event, date/time, ticket count, and exact total, with a link to My
+Bookings. Closing the dialog refreshes event availability; following the link
+loads persisted history from its own endpoint. If the server returns an
+inventory conflict or the token has expired, the page shows a safe error and
+no success-shaped confirmation.
+
+### A booking confirmation is a server receipt
+
+The browser does not invent a booking ID or decide that a reservation
+succeeded. The flow is:
+
+```text
+attendee submits count
+  -> API validates attendee, event time, and inventory
+  -> PostgreSQL transaction decrements inventory and inserts booking
+  -> API returns persisted booking ID and price snapshot
+  -> dialog displays that receipt
+  -> My Bookings reads the owner's saved history from the API
+```
+
+The booking ID is this assessment's reservation reference. The project does
+not issue a separate barcode/ticket number or collect payment, so the UI must
+not imply that a paid ticket has been issued. A conflict response leaves the
+dialog closed; the attendee can adjust the count after seeing the safe error.
+Deferring the discovery refresh until the dialog closes keeps the receipt
+visible while still rereading authoritative inventory.
 
 `/my-bookings` is attendee-only at the UI level. It requests a bounded page
 without sending an owner ID. The server derives the owner from the validated
@@ -61,11 +85,34 @@ reuses the already-tested event forms, then calls the established `POST`,
 upcoming-event page after a successful change, keeping the server as the
 source of truth.
 
+When Edit is selected, the form stays inside that event's card, below its
+details and actions. The page scrolls the editor into view and focuses its
+first field, so the administrator can immediately edit the event they chose.
+The admin list can also filter by event name and category through the existing
+bounded search endpoint. It currently retains the API's nearest-upcoming-event
+ordering; a recent-edit ordering needs an `updatedAt` API field and an explicit
+ordering decision. On attendee discovery, selecting “Culture & more” explains
+that `OTHER` covers items such as book fairs, literature festivals, art/design,
+and other cultural or community events. These explanations do not alter the
+fixed category value stored by the API.
+
+Shared CSS rules give links, enabled buttons, selects, and button-like controls
+a pointer cursor. Disabled controls use a not-allowed cursor; the browser's
+actual disabled state and keyboard behavior remain the source of truth.
+
 The management list deliberately uses the existing public upcoming-events
 endpoint. That means archived and past events are not manageable in this
 screen. Adding an admin-only all-events endpoint would be a separate product
 decision and was excluded by the existing P3-01 scope. Archive is a soft
 delete, so existing booking history remains intact.
+
+The initial admin password is stored as an Argon2id hash. Operators configure
+`INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` in ignored local
+`backend/.env` and explicitly run the Prisma seed against the local database.
+The seed synchronizes the password for an existing ADMIN account but refuses
+to turn an attendee into an admin. Public registration never grants a role.
+Hiding links and redirecting attendees are usability checks; backend role
+guards protect direct API calls.
 
 ## Why typed clients and explicit page state
 
@@ -150,3 +197,18 @@ journey was run.
     PostgreSQL integration test that sends two concurrent cancellation
     requests, asserts one state transition, and reads the final booking status
     and inventory. A mocked Prisma call count is insufficient.
+11. **Why does confirmation wait for the API response?** Only the server
+    transaction knows that inventory was reserved and a booking row exists.
+    Showing success earlier could claim a reservation that later fails.
+12. **Why display the booking ID in both places?** It is the stable reference
+    returned by the booking endpoint and stored in owner-scoped history. The
+    page does not mint a second identifier.
+13. **Why keep the dialog mounted during inventory refresh?** A background
+    request must not unmount the component that owns the receipt state. The
+    attendee can read the receipt or navigate before the next list view.
+14. **What is the difference between a booking ID and an issued ticket?** The
+    ID identifies a reservation record. This scope does not generate a barcode
+    or prove payment, so it is labeled as a booking reference.
+15. **How can the seed synchronize an admin password without privilege
+    escalation?** It updates only an existing ADMIN row and rejects an email
+    that belongs to an ATTENDEE. Public signup never receives seed capability.

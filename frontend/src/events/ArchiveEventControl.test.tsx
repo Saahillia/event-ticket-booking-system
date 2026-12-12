@@ -13,7 +13,9 @@ describe("ArchiveEventControl", () => {
 
     await user.click(screen.getByRole("button", { name: "Archive event" }));
     expect(
-      screen.getByText("Existing bookings will be preserved."),
+      screen.getByText(
+        "This event will leave upcoming listings and cannot be booked or edited. Its event and booking records will remain saved; this is not permanent deletion.",
+      ),
     ).toBeInTheDocument();
     expect(onArchive).not.toHaveBeenCalled();
 

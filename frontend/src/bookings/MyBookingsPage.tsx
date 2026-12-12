@@ -175,6 +175,7 @@ export default function MyBookingsPage() {
                         </span>
                       </div>
                       <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                        <BookingDetail label="Booking ID" value={booking.id} />
                         <BookingDetail label="Event date" value={formatIndiaDateTime(booking.eventStartsAt)} />
                         <BookingDetail label="Tickets" value={String(booking.ticketCount)} />
                         <BookingDetail label="Booking total" value={formatTicketPrice(booking.totalPrice)} />

@@ -4,9 +4,11 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router";
 import type { EventSummary } from "../events/events.api";
 import { BookingApiError, bookTickets } from "./bookings.api";
 import BookTicketsForm from "./BookTicketsForm";
@@ -55,8 +57,17 @@ describe("BookTicketsForm", () => {
 
   it("previews exact INR totals and shows a confirmed receipt", async () => {
     const user = userEvent.setup();
+    const onBooked = vi.fn();
     mockBookTickets.mockResolvedValue(receipt);
-    render(<BookTicketsForm accessToken="test-access-token" event={event} />);
+    render(
+      <MemoryRouter>
+        <BookTicketsForm
+          accessToken="test-access-token"
+          event={event}
+          onBooked={onBooked}
+        />
+      </MemoryRouter>,
+    );
 
     const countInput = screen.getByRole("spinbutton", {
       name: "Number of tickets",
@@ -74,9 +85,19 @@ describe("BookTicketsForm", () => {
       2,
       "test-access-token",
     );
+    expect(onBooked).not.toHaveBeenCalled();
+    const confirmation = await screen.findByRole("dialog", {
+      name: "Booking confirmed",
+    });
+    expect(confirmation).toHaveTextContent(event.name);
+    expect(confirmation).toHaveTextContent("e3b0c442-98fc-1c14-9afb-4c8996fb9242");
+    expect(confirmation).toHaveTextContent("₹39.98");
     expect(
-      await screen.findByRole("status", { name: "Booking confirmed" }),
-    ).toHaveTextContent("₹39.98");
+      within(confirmation).getByRole("link", { name: "View my bookings" }),
+    ).toHaveAttribute("href", "/my-bookings");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(onBooked).toHaveBeenCalledWith(receipt);
   });
 
   it("keeps the selected count and allows retry after an inventory conflict", async () => {
@@ -97,6 +118,7 @@ describe("BookTicketsForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Not enough tickets are available.",
     );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(countInput).toHaveValue(2);
     expect(
       screen.getByRole("button", { name: "Reserve tickets" }),

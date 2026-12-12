@@ -18,10 +18,16 @@ storage.
 `SafeExceptionFilter` is the HTTP boundary. It keeps known client errors as
 their existing status and response body, while converting unexpected errors
 and server errors to a generic `500` body. For server errors it writes a JSON
-record with a fixed allowlist: request ID, method, query-free path, and status.
+record with a fixed allowlist: request ID, method, query-free path, status,
+and a bounded error category/code. For example, the known `EAI_AGAIN` code is
+logged as `database_connection`; a code the filter does not recognize becomes
+`unknown`. The filter reads only an own string-valued `code` property and never
+copies the exception name, message, stack, SQL, host, or connection string.
 The test deliberately sends synthetic secret markers in the query, body,
 authorization header, and thrown error, then asserts they are absent from the
-response and log.
+response and log. It also sends a Prisma-shaped but unreviewed code (`P9999`)
+and verifies that the filter records only the fixed `unknown` values; matching
+a code-shaped pattern is not enough to trust it.
 
 The filter is not a replacement for a production logging platform. The
 application still needs an operator-owned destination, retention policy,
@@ -67,14 +73,16 @@ The middleware, exception filter, and server settings use those existing
 boundaries, avoiding a second HTTP framework or a new observability package.
 The trade-off is that the current structured record is deliberately small;
 operators get less debugging context, but sensitive values are not copied into
-logs by default. Add diagnostic fields only through an explicit allowlist and
-tests.
+logs by default. Adding a machine code is useful only when its values pass a
+strict allowlist; serializing the whole exception would make arbitrary error
+properties a log-injection and data-disclosure path.
 
 ## Verification and evidence
 
 Focused HTTP tests verify generated/overridden request IDs, an allowed CORS
-preflight response, safe unexpected-error output, preserved 400 behavior, and
-the exact timeout values on the Node server. The preflight ID test first failed
+preflight response, safe unexpected-error output, allowlisted database error
+codes, rejected arbitrary and Prisma-shaped codes, preserved 400 behavior, and the exact timeout
+values on the Node server. The preflight ID test first failed
 because CORS returned before request middleware; moving request context before
 the parser and CORS made it pass. Broader test, lint, typecheck, and build
 results are recorded in the P6 card. The checks do not prove deployment TLS,
@@ -86,8 +94,10 @@ behavior.
 “I put request correlation and error sanitization at the HTTP boundary. The
 server creates the ID before middleware that can end the request early. Known
 client errors keep their contract; unexpected failures return a generic 500
-and log only fixed metadata. Node receive timeouts protect the parser from
-slow clients, while DB and handler timeouts remain separate controls.”
+and log fixed metadata plus only allowlisted infrastructure codes. That gives
+operators a useful error family without copying a database message or host
+into the log. Node receive timeouts protect the parser from slow clients, while
+DB and handler timeouts remain separate controls.”
 
 ## Practice questions with model answers
 

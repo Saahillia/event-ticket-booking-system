@@ -21,7 +21,7 @@ function ArchiveEventControl({
         <div className="space-y-3">
           <p className="font-medium">Archive {eventName}?</p>
           <p className="text-sm text-stone-600">
-            Existing bookings will be preserved.
+            This event will leave upcoming listings and cannot be booked or edited. Its event and booking records will remain saved; this is not permanent deletion.
           </p>
           <div className="flex gap-3">
             <button
