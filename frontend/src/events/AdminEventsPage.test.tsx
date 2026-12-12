@@ -50,6 +50,7 @@ describe('AdminEventsPage', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { name: 'Live music' })).toBeInTheDocument()
+    expect(screen.getByText('1 Jan 2030, 23:30')).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith(
       '/api/events?page=1&limit=50',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),

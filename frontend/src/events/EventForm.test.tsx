@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import EventForm from "./EventForm";
 
 describe("EventForm", () => {
-  it("submits create data with a browser-local time converted to UTC", async () => {
+  it("submits the entered India time as a UTC instant", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     const localStart = "2099-04-05T14:30";
@@ -28,7 +28,7 @@ describe("EventForm", () => {
         name: "Tech Summit",
         venue: "Main Hall",
         category: "CONFERENCE",
-        startsAt: new Date(localStart).toISOString(),
+        startsAt: "2099-04-05T09:00:00.000Z",
         ticketPrice: "99.50",
         availableTickets: 12,
       },
@@ -54,6 +54,10 @@ describe("EventForm", () => {
         mode="edit"
         onSubmit={onSubmit}
       />,
+    );
+
+    expect(screen.getByLabelText("Event start time")).toHaveValue(
+      "2099-04-05T20:00",
     );
 
     await user.clear(screen.getByLabelText("Ticket price (INR)"));

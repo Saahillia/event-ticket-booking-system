@@ -61,6 +61,10 @@ describe('App', () => {
     expect(screen.getByText('15 Dec 2026, 23:30')).toBeInTheDocument()
     expect(screen.getByText('₹99.50')).toBeInTheDocument()
     expect(screen.getByText('25 tickets available')).toBeInTheDocument()
+    expect(
+      screen.getByText('All times IST (UTC+05:30) · Prices INR'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/your local timezone/i)).not.toBeInTheDocument()
   })
 
   it('renders the sign-in page when its route is opened directly', () => {
@@ -81,6 +85,15 @@ describe('App', () => {
       'href',
       '/login',
     )
+  })
+
+  it('makes account creation and the admin portal easy to find from discovery', async () => {
+    renderAt('/')
+
+    const accountLinks = await screen.findAllByRole('link', { name: 'Create account' })
+    expect(accountLinks.some((link) => link.getAttribute('href') === '/register')).toBe(true)
+    const adminLinks = screen.getAllByRole('link', { name: 'Admin portal' })
+    expect(adminLinks.some((link) => link.getAttribute('href') === '/admin/events')).toBe(true)
   })
 
   it('requires sign-in before showing private booking history', () => {
@@ -190,6 +203,28 @@ describe('App', () => {
     expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument()
     expect(localStorage.length).toBe(0)
     expect(sessionStorage.length).toBe(0)
+  })
+
+  it('opens the admin workspace after an administrator signs in', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      response({
+        user: {
+          id: '00000000-0000-4000-8000-000000000022',
+          email: 'saahilklia22@gmail.com',
+          role: 'ADMIN',
+        },
+        accessToken: tokenExpiringAt(Date.now() + 60_000),
+      }),
+    )
+    const user = userEvent.setup()
+    renderAt('/login')
+
+    await user.type(screen.getByLabelText('Email address'), 'saahilklia22@gmail.com')
+    await user.type(screen.getByLabelText('Password'), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('heading', { name: 'Manage events' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Create event' })).toBeInTheDocument()
   })
 
   it.each([

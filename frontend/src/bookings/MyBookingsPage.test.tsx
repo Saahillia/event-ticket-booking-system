@@ -59,6 +59,7 @@ describe('MyBookingsPage', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { name: 'Live music' })).toBeInTheDocument()
+    expect(screen.getByText('1 Jan 2030, 23:30')).toBeInTheDocument()
     expect(screen.getByText('₹39.98')).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith(
       '/api/bookings/me?page=1&limit=20',
