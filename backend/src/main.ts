@@ -45,10 +45,10 @@ async function bootstrap() {
 
   const readiness = await app.get(AppService).getReadiness();
   if (readiness.status === 'ok') {
-    logger.log('Database readiness: connected.');
+    logger.log('Database and application schema readiness: ready.');
   } else {
     logger.warn(
-      'Database readiness: disconnected. The API is live, but database-backed requests are not ready.',
+      `Application readiness is degraded (${readiness.database}; schema ${readiness.schema}). The API is live, but database-backed requests are not ready.`,
     );
   }
 }
