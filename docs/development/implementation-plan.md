@@ -2820,7 +2820,21 @@ only for admins` failed because the route returned 404 instead of the expected
 - **Local Green verification:**
   `pnpm --filter @event-booking/frontend exec vitest run src/App.test.tsx --reporter=dot`
   passed 33/33; `pnpm test` passed backend 78/78 and frontend 102/102. The
-  timer-isolation hypothesis awaits remote CI evidence.
+  timer-isolation hypothesis was rejected by remote run `48991280445`, which
+  again failed the same registration and logout assertions.
+- **Next P6-02 CI isolation plan (before Vite config edit):** disable parallel
+  test-file execution for the frontend Vitest project, where multiple suites
+  manipulate timers and browser globals. Keep all tests and assertions; accept
+  a slower but serialized frontend run. No product/API/database behavior,
+  dependency, secret, or deployment contract changes. Alternative: leave the
+  race-prone parallel runner and accept intermittent red CI; not selected for
+  a release gate. Verify local full suites and a new remote CI run, then record
+  elapsed time and actual result. This is test-runner configuration, so
+  application Red-Green testing does not apply; the repeated remote assertion
+  failures are the evidence motivating the isolation change.
+- **Local verification:** after setting `fileParallelism: false`, `pnpm test`
+  passed backend 78/78 and frontend 102/102; frontend suite duration reported
+  36.94 seconds. Remote confirmation is pending.
 
 #### Initial P6-02 implementation and verification evidence (2026-12-12; superseded by the latest verification below)
 
