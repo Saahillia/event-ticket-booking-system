@@ -7,6 +7,9 @@ import { AppModule } from './app.module.js';
 import { AppService } from './app.service.js';
 import { configureJsonBodyParser } from './http/json-body-parser.js';
 import { configureHttpSecurity } from './http/security-config.js';
+import { requestContextMiddleware } from './http/request-context.middleware.js';
+import { SafeExceptionFilter } from './http/safe-exception.filter.js';
+import { configureHttpServerTimeouts } from './http/http-server-timeouts.js';
 
 const envFilePath = fileURLToPath(new URL('../.env', import.meta.url));
 
@@ -18,7 +21,9 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
   });
+  configureHttpServerTimeouts(app.getHttpServer());
   app.set('trust proxy', false);
+  app.use(requestContextMiddleware);
   configureJsonBodyParser(app);
   configureHttpSecurity(app);
   const logger = new Logger('Bootstrap');
@@ -31,6 +36,7 @@ async function bootstrap() {
       transform: true,
     }),
   );
+  app.useGlobalFilters(new SafeExceptionFilter());
   await app.listen(port);
   logger.log('Backend is live and accepting HTTP requests.');
   logger.log(`API is listening on port ${port}`);

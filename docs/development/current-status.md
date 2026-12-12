@@ -10,12 +10,16 @@ planned functionality. It contains no local environment values or credentials.
 **P6 is in progress on `feature/phase-6-ci`**, created from pushed P5 commit
 `a088374`. P6-02's CI workflow is Partial: local non-DB checks pass, but the
 isolated PostgreSQL server is unavailable, the dependency audit detects a high
-Prisma-toolchain advisory, and no remote Actions run exists. P6-01 is active:
-its first focused slice implements API security headers and exact-origin CORS,
-with unit and full HTTP suites passing. The card remains Partial; exception
-redaction, request-ID logging, timeouts, production TLS/proxy, DB role review,
-and OWASP mapping remain open. P4-02 history/cancellation remains a separate,
-unintegrated backend dependency; no complete booking journey is claimed.
+Prisma-toolchain advisory, and no remote Actions run exists. P6-01 is active.
+Its implemented slices add API security headers and exact-origin CORS, generic
+unexpected-error responses, redacted structured error logs, server-generated
+request IDs, and Node HTTP header/request receipt timeouts. The OWASP evidence
+map is documented. `pnpm test` passed 147 unit/UI tests, the HTTP suite passed
+56 tests, and lint/typecheck/build passed. PostgreSQL integration is blocked by
+the unavailable local test server; the production audit still reports one
+high Prisma-transitive advisory and there is no remote Actions run. Production
+TLS/proxy, DB role review, and P4-02 history/cancellation integration remain
+open; no complete booking journey is claimed.
 
 P5-01 through P5-03 are committed and pushed on
 `feature/phase-5-frontend` (`a088374`). Repeated verification passed:

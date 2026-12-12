@@ -63,6 +63,9 @@ For backend browser boundaries, see
 [Lesson 7: API security headers and exact-origin CORS](07-api-security-headers-and-cors.md)
 before changing security headers or allowed frontend origins.
 
+For server-side error redaction, request IDs, and request receipt deadlines,
+see [Lesson 8: safe errors, request IDs, and HTTP timeouts](08-safe-errors-request-ids-and-timeouts.md).
+
 ### D. Connect design to implementation
 
 1. Layered architecture and dependency direction.

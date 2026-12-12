@@ -144,9 +144,18 @@ keep it out of logs, error responses, screenshots, and AI prompts.
 
 - Use structured logs and request/correlation IDs. Exclude passwords, tokens,
   connection strings, authorization headers, and unnecessary personal data.
+- Generate request IDs at the server boundary; do not trust a caller-supplied
+  value as the canonical ID. Expose the ID to browser clients only when CORS
+  allows the configured frontend origin. Keep error logs to an explicit
+  metadata allowlist and omit query strings, bodies, exception messages, and
+  stack traces.
 - Ensure unexpected errors are observable by operators but sanitized for
   clients. Do not silently catch failures or report success after a failed
   operation.
+- Bound HTTP header and request-body receipt time separately from handler,
+  database statement, and connection timeouts. Node's `headersTimeout` and
+  `requestTimeout` limit receipt of a complete request; they do not cancel
+  work already dispatched to application or database layers.
 - Separate liveness from readiness. Readiness should report whether required
   dependencies are available without leaking connection details.
 - Configure database connection/time limits and graceful shutdown. Add

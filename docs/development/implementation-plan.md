@@ -54,7 +54,7 @@ than infer likely behavior.
   architecture/data/API decisions, UI states, security review, test boundaries,
   documentation, and risks have been planned. A card with a material unresolved
   decision is blocked until the decision is recorded.
- test  phase branch and are executed serially; start a new branch for the next
+  test phase branch and are executed serially; start a new branch for the next
   phase. Keep `main` free of feature work and preserve existing
   uncommitted/untracked work before any branch switch.
 - For behavior, write a meaningful failing test first, implement the smallest
@@ -82,25 +82,25 @@ than infer likely behavior.
 These are decision prompts, not silent assumptions. Record a short decision or
 ADR before implementing the affected endpoint or behavior.
 
-| Decision | Current proposal | When needed |
-|---|---|---|
-| Event list/search access | ADR-002 resolves event listing/search as public and event mutations as admin-only. | Follow this contract in P3-02. |
-| Browser authentication | Short-lived JWT bearer token held only in application memory; no refresh token in the first release. A reload may require sign-in again. This avoids persistent browser token storage but has a usability trade-off. | Before auth UI/session code. |
-| JWT contract | Define only required claims, issuer, audience, expiry, signing-key configuration, startup validation, rotation, and logout/revocation behavior. Never use a committed secret or frontend secret. | Before token issuance/verification. |
-| Admin provisioning | Controlled one-time seed/CLI/operational flow; public registration always creates attendee role. Do not put a bootstrap password in source or sample files. | Before seed/admin access. |
-| Event code | ADR-002 selects trim + uppercase normalization and global uniqueness. | Implemented for P3-01; use in P3-02. |
-| Event date/time | ADR-002 and P3-01 select an explicit-offset UTC API timestamp; the admin form interprets `datetime-local` in the administrator's browser timezone. | Implemented for P3-01; retain in P3-02. |
-| Event categories | ADR-002 selects fixed `CONCERT`, `CONFERENCE`, `SPORTS`, `THEATRE`, and `OTHER` values. | Implemented for P3-01; use in P3-02. |
-| Account fields/API payloads | PDF requires registration/login but does not define exact DTO field names, response shape, or validation limits. Specify email/user identifier and password fields, normalization, and response contract in the API LLD. | Before auth API/UI. |
-| Price/currency | ADR-002 selects INR, `Decimal(10,2)` persistence, and decimal-string API values; never use floating point. | Implemented for P3-01; use for P3-02/P4. |
-| Search semantics | P3-02 owner decision: AND-combine filters; case-insensitive partial name/venue; exact category; inclusive date/price bounds; upcoming non-archived events; sort by `startsAt` then `id`; page 1, default 20, max 50 and max page 10,000. Date inputs represent viewer-local calendar days. | Implemented and verified in P3-02. |
-| HTTP error contract | PDF requires clear errors but does not prescribe status/body formats. Document validation, authentication, authorization, duplicate, not-found, inventory-conflict, and rate-limit responses. | Before API implementation. |
-| Event removal | ADR-002 selects soft archival, idempotent repeat archive, and booking-history preservation. | Implemented and PostgreSQL-tested in P3-01. |
-| Inventory model | Keep available inventory as a nonnegative integer; adding seats increases it. Decide whether a separate total capacity is needed before schema. | Before event/booking schema. |
-| Rate limiting | P2-02 selects auth limits; P3-01 selects 30 requests per 15 minutes per direct IP per mutation route; P3-02 selects 60 per 15 minutes per direct IP per public read route. Shared storage is required before multi-instance deployment. | P3-01 and P3-02 implemented/tested; P4 policy and shared storage before replicas. |
-| Pagination/search bounds | P3-02 selects page 1, default limit 20, maximum 50, bounded filter lengths/ranges, and chronological stable ordering. | Implemented and verified in P3-02. |
-| UI locale | Owner selects Indian presentation (`en-IN`, 24-hour event time, INR with ₹) across the product while retaining each viewer's browser timezone. | Implemented in P3-02; preserve for later UI slices. |
-| Production target | Assessment permits deployment as optional. Decide hosting and production scope before creating deployment infrastructure; if public, all release gates apply. | Before deployment exposure. |
+| Decision                    | Current proposal                                                                                                                                                                                                                                                                           | When needed                                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Event list/search access    | ADR-002 resolves event listing/search as public and event mutations as admin-only.                                                                                                                                                                                                         | Follow this contract in P3-02.                                                    |
+| Browser authentication      | Short-lived JWT bearer token held only in application memory; no refresh token in the first release. A reload may require sign-in again. This avoids persistent browser token storage but has a usability trade-off.                                                                       | Before auth UI/session code.                                                      |
+| JWT contract                | Define only required claims, issuer, audience, expiry, signing-key configuration, startup validation, rotation, and logout/revocation behavior. Never use a committed secret or frontend secret.                                                                                           | Before token issuance/verification.                                               |
+| Admin provisioning          | Controlled one-time seed/CLI/operational flow; public registration always creates attendee role. Do not put a bootstrap password in source or sample files.                                                                                                                                | Before seed/admin access.                                                         |
+| Event code                  | ADR-002 selects trim + uppercase normalization and global uniqueness.                                                                                                                                                                                                                      | Implemented for P3-01; use in P3-02.                                              |
+| Event date/time             | ADR-002 and P3-01 select an explicit-offset UTC API timestamp; the admin form interprets `datetime-local` in the administrator's browser timezone.                                                                                                                                         | Implemented for P3-01; retain in P3-02.                                           |
+| Event categories            | ADR-002 selects fixed `CONCERT`, `CONFERENCE`, `SPORTS`, `THEATRE`, and `OTHER` values.                                                                                                                                                                                                    | Implemented for P3-01; use in P3-02.                                              |
+| Account fields/API payloads | PDF requires registration/login but does not define exact DTO field names, response shape, or validation limits. Specify email/user identifier and password fields, normalization, and response contract in the API LLD.                                                                   | Before auth API/UI.                                                               |
+| Price/currency              | ADR-002 selects INR, `Decimal(10,2)` persistence, and decimal-string API values; never use floating point.                                                                                                                                                                                 | Implemented for P3-01; use for P3-02/P4.                                          |
+| Search semantics            | P3-02 owner decision: AND-combine filters; case-insensitive partial name/venue; exact category; inclusive date/price bounds; upcoming non-archived events; sort by `startsAt` then `id`; page 1, default 20, max 50 and max page 10,000. Date inputs represent viewer-local calendar days. | Implemented and verified in P3-02.                                                |
+| HTTP error contract         | PDF requires clear errors but does not prescribe status/body formats. Document validation, authentication, authorization, duplicate, not-found, inventory-conflict, and rate-limit responses.                                                                                              | Before API implementation.                                                        |
+| Event removal               | ADR-002 selects soft archival, idempotent repeat archive, and booking-history preservation.                                                                                                                                                                                                | Implemented and PostgreSQL-tested in P3-01.                                       |
+| Inventory model             | Keep available inventory as a nonnegative integer; adding seats increases it. Decide whether a separate total capacity is needed before schema.                                                                                                                                            | Before event/booking schema.                                                      |
+| Rate limiting               | P2-02 selects auth limits; P3-01 selects 30 requests per 15 minutes per direct IP per mutation route; P3-02 selects 60 per 15 minutes per direct IP per public read route. Shared storage is required before multi-instance deployment.                                                    | P3-01 and P3-02 implemented/tested; P4 policy and shared storage before replicas. |
+| Pagination/search bounds    | P3-02 selects page 1, default limit 20, maximum 50, bounded filter lengths/ranges, and chronological stable ordering.                                                                                                                                                                      | Implemented and verified in P3-02.                                                |
+| UI locale                   | Owner selects Indian presentation (`en-IN`, 24-hour event time, INR with ₹) across the product while retaining each viewer's browser timezone.                                                                                                                                             | Implemented in P3-02; preserve for later UI slices.                               |
+| Production target           | Assessment permits deployment as optional. Decide hosting and production scope before creating deployment infrastructure; if public, all release gates apply.                                                                                                                              | Before deployment exposure.                                                       |
 
 The event read-access ambiguity is resolved in ADR-002:
 `GET /api/events` and `GET /api/events/search` are public. Implement these
@@ -115,17 +115,17 @@ implementation and the test evidence cited in each card. “Partial” means
 foundation or documentation exists but the phase's product acceptance criteria
 are not satisfied.
 
-| Phase | Current status | Evidence / remaining work |
-|---|---|---|
-| 0. Product, repository, and design readiness | **Partial** | Assessment/scope/HLD/security docs, Domain LLD/API specs, and workspace exist. P0-02 clean-checkout setup has not been verified from a fresh clone, and P0-04 licensing/visibility remains blocked. |
-| 1. Persistence and test foundation | **Verified** | P1 migration and guarded test harness are committed on `main` and in the P4/P5 branch ancestry. The former `/tmp` P1 worktree path is absent. |
-| 2. Authentication, identity, and abuse controls | **Verified** | P2-01 PostgreSQL-backed authentication and P2-02 auth-route abuse controls are verified on `feature/phase-2-auth-abuse-controls`. P3-01/P3-02 event limits are verified; P4 policy and production multi-instance storage remain. |
-| 3. Events API and discovery | **Verified** | P3-01 administrator mutation API and standalone form components, and P3-02 public listing/search with the owner-reviewed discovery page, are verified on `feature/phase-3-events`. |
-| 4. Booking transaction and attendee booking | **Partial** | P4-01 booking behavior and historical PostgreSQL concurrency evidence exist, but its TDD chronology is unverified. P4-02 history/cancellation is unimplemented and API details remain open. |
-| 5. Frontend journeys and accessibility | **Implemented—unverified** | P5-01 through P5-03 are committed on `feature/phase-5-frontend` (`a088374`), pushed to origin, and frontend lint/typecheck/build plus 84 tests pass. P4-02 backend code remains in the separate Phase 4 worktree; no combined history/cancellation API journey was verified, and TDD commit chronology is incomplete. |
-| 6. Hardening, CI, and release readiness | **In progress** | P6-02 has a workflow draft but remains Partial due a known high dependency advisory, unavailable local PostgreSQL service, and no remote Actions run. P6-01's security headers/exact-origin CORS slice is implemented and focused/broad HTTP verified on `feature/phase-6-ci`; other hardening controls and full booking/cancellation integration remain open. |
-| 7. Deployment and live operations | **Not started** | No deployment configuration, production environment, live URL, operational monitoring, or restore drill is documented. Deployment is optional in the assessment. |
-| 8. Assessment submission | **Not started** | No verified final screenshots, final test report, original prompt exports folder, or verified bundle is documented. |
+| Phase                                           | Current status             | Evidence / remaining work                                                                                                                                                                                                                                                                                             |
+| ----------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Product, repository, and design readiness    | **Partial**                | Assessment/scope/HLD/security docs, Domain LLD/API specs, and workspace exist. P0-02 clean-checkout setup has not been verified from a fresh clone, and P0-04 licensing/visibility remains blocked.                                                                                                                   |
+| 1. Persistence and test foundation              | **Verified**               | P1 migration and guarded test harness are committed on `main` and in the P4/P5 branch ancestry. The former `/tmp` P1 worktree path is absent.                                                                                                                                                                         |
+| 2. Authentication, identity, and abuse controls | **Verified**               | P2-01 PostgreSQL-backed authentication and P2-02 auth-route abuse controls are verified on `feature/phase-2-auth-abuse-controls`. P3-01/P3-02 event limits are verified; P4 policy and production multi-instance storage remain.                                                                                      |
+| 3. Events API and discovery                     | **Verified**               | P3-01 administrator mutation API and standalone form components, and P3-02 public listing/search with the owner-reviewed discovery page, are verified on `feature/phase-3-events`.                                                                                                                                    |
+| 4. Booking transaction and attendee booking     | **Partial**                | P4-01 booking behavior and historical PostgreSQL concurrency evidence exist, but its TDD chronology is unverified. P4-02 history/cancellation is unimplemented and API details remain open.                                                                                                                           |
+| 5. Frontend journeys and accessibility          | **Implemented—unverified** | P5-01 through P5-03 are committed on `feature/phase-5-frontend` (`a088374`), pushed to origin, and frontend lint/typecheck/build plus 84 tests pass. P4-02 backend code remains in the separate Phase 4 worktree; no combined history/cancellation API journey was verified, and TDD commit chronology is incomplete. |
+| 6. Hardening, CI, and release readiness         | **In progress**            | P6-01 now includes API headers/CORS, safe errors/logs/request IDs, request receive timeouts, and a working OWASP evidence map; remaining deployment/DB controls and P4-02 integration are open. P6-02 remains Partial: high Prisma-transitive audit finding, unavailable local PostgreSQL, and no remote Actions run. |
+| 7. Deployment and live operations               | **Not started**            | No deployment configuration, production environment, live URL, operational monitoring, or restore drill is documented. Deployment is optional in the assessment.                                                                                                                                                      |
+| 8. Assessment submission                        | **Not started**            | No verified final screenshots, final test report, original prompt exports folder, or verified bundle is documented.                                                                                                                                                                                                   |
 
 Allowed status values for individual work items: **Not started**, **In
 progress**, **Blocked**, **Partial**, **Implemented—unverified**, **Verified**,
@@ -141,24 +141,24 @@ screenshot is evidence only for the behavior it visibly proves.
 This is the coverage check against the supplied PDF. The detailed acceptance
 wording remains in [assessment traceability](../requirements/assessment-traceability.md).
 
-| Assessment PDF requirement | Board work item(s) | Coverage note |
-|---|---|---|
-| Objective: design/build/test full-stack event ticket booking system; API, database, frontend, testing, AI-supported workflow | P0-01 through P8-01 | Full delivery; AI transparency and integrity are in P8-01 and repository rules. |
-| Allowed Node.js/TypeScript + Express/NestJS and persistent database; React SPA with HTML5, CSS3, Tailwind | P0-02, P0-03, P1-01, P5-01 | Existing accepted stack is retained. In-memory database is never the application persistence. |
-| `POST /api/auth/register`, `POST /api/auth/login`, token authentication | P2-01 | Exact assessment routes; password hashing and hardening are project security requirements. |
-| `POST /api/events` admin create; `GET /api/events` upcoming; `GET /api/events/search` filters; `PUT /api/events/:id`; `DELETE /api/events/:id`; `POST /api/events/:id/add-seats` admin | P3-01, P3-02 | Delete preserves history; ADR-002 resolves public list/search access, with protected admin mutations. |
-| `POST /api/events/:id/book` with `{ "tickets": number }` | P4-01 | Server-authenticated attendee; inventory decreases only on success. |
-| `GET /api/bookings/me`; `POST /api/bookings/:id/cancel` owner only | P4-02 | Must not return another user's bookings; cancellation before start and once only. |
-| Event ID, unique event code, name, venue, category, date/time, price, available seats | P0-03, P1-01, P3-01 | Exact required information; normalization and schema representation are decisions to record, not guessed. |
-| Unique event code on create/update; positive whole ticket count; no oversell; no past-event booking; booking record and status; owner/pre-start/one-time cancellation with ticket restoration | P3-01, P4-01, P4-02 | PostgreSQL-backed tests prove persistence/transaction/concurrency behavior. |
-| Registration/login forms, upcoming-events dashboard, search/filter, book/count and sold-out/started disabled state, My Bookings/cancel, admin event and seat forms | P2-01, P3-01, P3-02, P4-01, P4-02, P5-01 through P5-03 | Every control must perform its named behavior; no decorative fake actions or fake success. |
-| Visually appealing, responsive SPA | P5-01 through P6-03 | WCAG 2.2 AA is an additional proposed quality target, not a PDF feature requirement. |
-| TDD with Red-Green-Refactor, meaningful/high-coverage testing, clean/readable/maintainable code, SOLID, docs/comments/naming | Every implementation card; P6-02 | Commit/test evidence is required; do not fabricate history or coverage. |
-| Frequent descriptive Git commits and AI co-author trailer on each AI-assisted commit | P0-02, P8-01 and `AGENTS.md` Git rules | One feature per branch is the user's additional workflow rule. Commit/push still requires explicit request. |
-| README project/setup/screenshots/My AI Usage; actual test report; original AI exports in root `prompts/` | P8-01 | Do not create screenshots/reports/exports until genuine and verified. |
-| Fresh repository, first commit after receipt, no reused assessment project; no plagiarism | P0-02, P8-01 | Verify against receipt and Git history; do not rewrite dates/history. |
-| Optional deployed live link | P7-01 | Optional in assessment; if selected, production security/reliability gates are mandatory. |
-| Payments, assigned seats, waitlists, messaging, imports, multi-tenancy, analytics | Excluded from all first-release cards | Remain out of scope unless separately approved. |
+| Assessment PDF requirement                                                                                                                                                                    | Board work item(s)                                     | Coverage note                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Objective: design/build/test full-stack event ticket booking system; API, database, frontend, testing, AI-supported workflow                                                                  | P0-01 through P8-01                                    | Full delivery; AI transparency and integrity are in P8-01 and repository rules.                             |
+| Allowed Node.js/TypeScript + Express/NestJS and persistent database; React SPA with HTML5, CSS3, Tailwind                                                                                     | P0-02, P0-03, P1-01, P5-01                             | Existing accepted stack is retained. In-memory database is never the application persistence.               |
+| `POST /api/auth/register`, `POST /api/auth/login`, token authentication                                                                                                                       | P2-01                                                  | Exact assessment routes; password hashing and hardening are project security requirements.                  |
+| `POST /api/events` admin create; `GET /api/events` upcoming; `GET /api/events/search` filters; `PUT /api/events/:id`; `DELETE /api/events/:id`; `POST /api/events/:id/add-seats` admin        | P3-01, P3-02                                           | Delete preserves history; ADR-002 resolves public list/search access, with protected admin mutations.       |
+| `POST /api/events/:id/book` with `{ "tickets": number }`                                                                                                                                      | P4-01                                                  | Server-authenticated attendee; inventory decreases only on success.                                         |
+| `GET /api/bookings/me`; `POST /api/bookings/:id/cancel` owner only                                                                                                                            | P4-02                                                  | Must not return another user's bookings; cancellation before start and once only.                           |
+| Event ID, unique event code, name, venue, category, date/time, price, available seats                                                                                                         | P0-03, P1-01, P3-01                                    | Exact required information; normalization and schema representation are decisions to record, not guessed.   |
+| Unique event code on create/update; positive whole ticket count; no oversell; no past-event booking; booking record and status; owner/pre-start/one-time cancellation with ticket restoration | P3-01, P4-01, P4-02                                    | PostgreSQL-backed tests prove persistence/transaction/concurrency behavior.                                 |
+| Registration/login forms, upcoming-events dashboard, search/filter, book/count and sold-out/started disabled state, My Bookings/cancel, admin event and seat forms                            | P2-01, P3-01, P3-02, P4-01, P4-02, P5-01 through P5-03 | Every control must perform its named behavior; no decorative fake actions or fake success.                  |
+| Visually appealing, responsive SPA                                                                                                                                                            | P5-01 through P6-03                                    | WCAG 2.2 AA is an additional proposed quality target, not a PDF feature requirement.                        |
+| TDD with Red-Green-Refactor, meaningful/high-coverage testing, clean/readable/maintainable code, SOLID, docs/comments/naming                                                                  | Every implementation card; P6-02                       | Commit/test evidence is required; do not fabricate history or coverage.                                     |
+| Frequent descriptive Git commits and AI co-author trailer on each AI-assisted commit                                                                                                          | P0-02, P8-01 and `AGENTS.md` Git rules                 | One feature per branch is the user's additional workflow rule. Commit/push still requires explicit request. |
+| README project/setup/screenshots/My AI Usage; actual test report; original AI exports in root `prompts/`                                                                                      | P8-01                                                  | Do not create screenshots/reports/exports until genuine and verified.                                       |
+| Fresh repository, first commit after receipt, no reused assessment project; no plagiarism                                                                                                     | P0-02, P8-01                                           | Verify against receipt and Git history; do not rewrite dates/history.                                       |
+| Optional deployed live link                                                                                                                                                                   | P7-01                                                  | Optional in assessment; if selected, production security/reliability gates are mandatory.                   |
+| Payments, assigned seats, waitlists, messaging, imports, multi-tenancy, analytics                                                                                                             | Excluded from all first-release cards                  | Remain out of scope unless separately approved.                                                             |
 
 ### Milestone 0 — Confirm plan and domain decisions
 
@@ -415,7 +415,7 @@ the original plan after the implementation and represent it as pre-planning.
   tests, frontend tests, lint, typecheck, and builds. Report any command that
   cannot run. PostgreSQL migrations/integration remain open acceptance work.
 - **Verification results (2026-12-11):** `pnpm --filter
-  @event-booking/backend prisma:generate` passed; `pnpm test` passed (backend
+@event-booking/backend prisma:generate` passed; `pnpm test` passed (backend
   3 tests, frontend 1 test); `pnpm test:e2e` passed (3 mocked HTTP tests;
   required execution outside the sandbox because local socket binding was
   denied); `pnpm lint` passed with two existing `unbound-method` warnings in
@@ -554,7 +554,7 @@ the original plan after the implementation and represent it as pre-planning.
   PostgreSQL cases: hashed attendee persistence and safe response, login from
   the persisted hash with a valid token, sequential duplicate rejection, and
   concurrent duplicate handling. `pnpm --filter @event-booking/backend
-  test:postgres` passed: one migration applied and all 11 PostgreSQL tests
+test:postgres` passed: one migration applied and all 11 PostgreSQL tests
   passed (7 persistence/readiness plus 4 auth). `pnpm test` passed (27
   backend, 8 frontend); `pnpm test:e2e` passed (13 mocked HTTP tests);
   `pnpm lint` passed with two pre-existing `unbound-method` warnings in
@@ -682,7 +682,7 @@ the original plan after the implementation and represent it as pre-planning.
   duplicate/concurrency assertions remain independent; P2 rate behavior is
   tested separately. `pnpm test` passed (36 backend, 10 frontend tests);
   `pnpm test:e2e` passed (14 tests); `pnpm --filter @event-booking/backend
-  test:postgres` passed (11 PostgreSQL tests); `pnpm lint`, `pnpm typecheck`,
+test:postgres` passed (11 PostgreSQL tests); `pnpm lint`, `pnpm typecheck`,
   `pnpm build`, and `git diff --check` passed. Lint reports two pre-existing
   `unbound-method` warnings in `backend/src/app.controller.spec.ts`.
   Multi-instance enforcement and future event/booking route limits remain
@@ -862,7 +862,7 @@ the original plan after the implementation and represent it as pre-planning.
     combine with AND; strings are bounded; timestamps require
     an explicit offset; price values are bounded decimal strings; invalid
     reversed ranges return 400. Response uses `{ data, meta: { total, page,
-    limit, totalPages } }` with the existing safe event fields and exact
+limit, totalPages } }` with the existing safe event fields and exact
     decimal-string price. Date inputs in the UI define complete calendar days
     in the viewer's local timezone and are converted to offset-bearing UTC
     instants before the request.
@@ -1198,7 +1198,7 @@ the original plan after the implementation and represent it as pre-planning.
   trusted-proxy deployment configuration remain open. No production exposure
   or full browser booking journey was tested.
 - **Verification:** `pnpm --dir backend test` passed (57); `pnpm --dir backend
-  test:e2e` passed (49); `pnpm --dir backend test:postgres` passed (20);
+test:e2e` passed (49); `pnpm --dir backend test:postgres` passed (20);
   `pnpm --dir frontend test` passed (46). Backend lint, typecheck, and build
   passed; backend lint retains two pre-existing `unbound-method` warnings in
   `backend/src/app.controller.spec.ts`. Frontend lint, typecheck, and build
@@ -1263,7 +1263,7 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
 - **Evidence and decisions:** Existing `App.tsx` mounts only the working event
   discovery page. Registration/login components are callback-driven and are
   not connected to the API. `AuthController` returns `{ user: { id, email,
-  role }, accessToken }` for registration/login. ADR-002 already selects an
+role }, accessToken }` for registration/login. ADR-002 already selects an
   in-memory bearer token, no refresh token, and reauthentication after reload.
   This slice will implement that accepted decision, not change it.
 - **Acceptance criteria:** (1) `/` and `/events` render live public event
@@ -1319,7 +1319,7 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
   capture genuine behavioral Red output, then implement the minimum slice,
   capture Green, refactor and rerun focused tests. Run full frontend tests,
   lint, typecheck, build, accessibility-relevant assertions, and `git diff
-  --check`. Record exact commands/test names/results below after execution.
+--check`. Record exact commands/test names/results below after execution.
 - **Affected files/layers:** `frontend/src/App.tsx`, route/page and shared
   navigation components, auth API/client, session provider/context, existing
   auth form props only as needed, associated frontend tests,
@@ -1354,14 +1354,14 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
   `pnpm --dir frontend test -- src/App.test.tsx -t 'renders the sign-in page|renders the registration page|working not-found route|registers through the API|signs in using the API|keeps the user signed out' --reporter=dot`.
   Result: 8 new P5 tests failed and the other 46 frontend tests passed. The genuine
   behavior failure was `renders the sign-in page when its route is opened
-  directly`: expected heading `Welcome back` was absent because every URL
+directly`: expected heading `Welcome back` was absent because every URL
   still rendered `EventDiscoveryPage`; auth journey tests likewise could not
   find the email field on `/login`. Vitest loaded and ran the tests normally;
   this was not a compile, missing dependency, or environment failure.
 - **Initial Green (2026-12-12):** Implemented the route tree, shared navigation,
   register/login API calls, in-memory session, safe response checks, logout,
   and unknown-route page. `pnpm --dir frontend test -- src/App.test.tsx
-  --reporter=dot` passed (12 files, 54 tests; the extra `--` meant Vitest ran
+--reporter=dot` passed (12 files, 54 tests; the extra `--` meant Vitest ran
   the full suite). One initial run exposed an
   ambiguous test query because Sign in appears in both the header and form;
   narrowed the assertion to the form link and reran the focused App tests
@@ -1608,7 +1608,7 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
 
 ### P6-01 — Application security hardening
 
-- **Status:** Partial on `feature/phase-6-ci`
+- **Status:** In progress on `feature/phase-6-ci`
 - **Outcome:** protect the shipped flows against common web/API risks.
 - **UI:** accessible security feedback, safe rendering, no leaked server
   internals or secrets.
@@ -1690,8 +1690,8 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
 
 - **Red (2026-12-12):** added focused HTTP assertions before wiring the
   bootstrap. `pnpm --filter backend exec vitest run --config
-  ./vitest.config.e2e.ts test/app.e2e-spec.ts -t 'security headers|configured
-  SPA origin'` failed behaviorally: `content-security-policy` was undefined,
+./vitest.config.e2e.ts test/app.e2e-spec.ts -t 'security headers|configured
+SPA origin'` failed behaviorally: `content-security-policy` was undefined,
   and the preflight path returned 404 instead of a successful allowed preflight.
   The unrestricted-origin assertion then exposed that passing a fixed CORS
   origin string emits that header even for unrelated request origins; the
@@ -1723,13 +1723,187 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
   fails on the previously documented Prisma `effect@3.20.0` advisory.
 - **Control status:** exact-origin CORS and API response headers are
   implemented and focused-HTTP verified. HSTS/TLS, production proxy trust,
-  exception redaction, structured request-ID logging, explicit timeouts,
-  database role review, P4-02 routes, and full OWASP mapping remain open.
+  database role review, P4-02 routes, and full verification against the OWASP
+  map remain open.
+  (This statement records the first slice's completion; later P6-01 slices
+  implement safe exception handling, request IDs, receipt timeouts, and an
+  OWASP evidence map.)
 - **Files:** `backend/package.json`, `pnpm-lock.yaml`,
   `backend/src/http/security-config.ts`,
   `backend/src/http/security-config.spec.ts`, `backend/src/main.ts`,
   `backend/test/app.e2e-spec.ts`, `docs/development/environment-configuration.md`,
   learning notes, this plan, and the security readiness audit.
+
+#### P6-01 next slice plan: safe errors and request IDs (2026-12-12)
+
+- **Scope:** continue the same P6-01 card. Add a server-generated request ID
+  response header, a safe global exception filter for unexpected failures,
+  and structured error logs without request bodies, query strings, exception
+  messages, or stack traces. Keep known `HttpException` response
+  bodies/statuses unchanged. No new package or API fields, database changes,
+  frontend changes, trusted-proxy changes, or deployment-specific claims.
+- **Acceptance:** (1) every response receives a UUID `X-Request-Id`; untrusted
+  client-supplied values are ignored. (2) unexpected exceptions return only
+  the established generic 500 contract and never include secret markers,
+  query strings, or stack details. (3) an emitted structured log includes the
+  generated request ID, method, path without query, and status, while omitting
+  request body, authorization header, exception message, and stack. (4) known
+  validation/authorization HTTP errors preserve their documented status/body
+  and also carry the request ID.
+- **Architecture/data flow:** middleware creates the ID and stores it in
+  response locals before routing; the global exception filter reads that
+  context, keeps known HTTP errors intact, maps unknown errors to a generic
+  500, and emits a JSON log with only allowlisted metadata. No data reaches
+  persistence because of the logging/error boundary.
+- **Security review:** assets include passwords, JWTs, user email, booking
+  ownership, inventory, and service availability. Callers include arbitrary
+  unauthenticated clients and authenticated attendees/admins. Entry points
+  are all HTTP requests and thrown errors at controllers/services/database
+  boundaries. Abuse cases include attacker-controlled request IDs, query/body
+  secrets, SQL/connection error leakage, log injection, and stack exposure.
+  Generate IDs server-side, log fixed JSON keys and query-free paths only, keep
+  the existing body cap, and use generic 500 output. HTTP timeout work is
+  deferred to a later P6-01 slice.
+- **Affected files:** `backend/src/main.ts`; new request-context middleware
+  and safe exception filter; `backend/test/app.e2e-spec.ts` and focused
+  filter tests; implementation plan, current status, security readiness audit,
+  and a beginner learning note. No dependency/migration/API schema impact.
+- **Verification:** add focused HTTP tests for generated/overridden IDs,
+  generic unexpected error output, and error-log redaction; run against the
+  current Nest app and capture behavioral Red. Then wire middleware/filter,
+  rerun focused Green, refactor only after Green, and rerun full unit/HTTP/
+  lint/typecheck/build and diff checks. PostgreSQL tests do not prove log
+  redaction and are not a substitute for these HTTP assertions.
+- **Alternatives/trade-offs:** use built-in Node/Nest/Express capabilities to
+  avoid another dependency. Generate correlation IDs server-side instead of
+  accepting arbitrary trace headers, avoiding unbounded/log-injected values.
+  Preserve typed 4xx response bodies rather than flattening all errors;
+  unknown 5xx errors are generic. Timeout configuration will be planned and
+  verified separately; no downstream operation cancellation is implied.
+- **Failure/rollback:** request ID middleware/filter are removable without
+  persistent state. No schema or migration rollback is needed.
+- **Documentation/security controls:** update readiness status with observed
+  test evidence. Remaining P6-01 work includes HTTP timeouts, TLS/HSTS
+  deployment edge, production proxy trust/shared rate limits, DB role review,
+  P4-02 integration, and planned OWASP mapping; this slice does not certify
+  production safety.
+
+#### P6-01 second-slice TDD evidence
+
+- **Red (2026-12-12):** added response-ID, generic-500, and structured-log
+  HTTP assertions before middleware/filter implementation. Command:
+  `pnpm --filter backend exec vitest run --config
+./vitest.config.e2e.ts test/app.e2e-spec.ts -t 'generated request ID|generic
+500|known client errors'`. It failed because success/error responses had no
+  `X-Request-Id`, and Nest's error log contained
+  `SENSITIVE_EXCEPTION_MARKER`. A separate CORS assertion failed because the
+  exposed header list contained only `retry-after`, not `x-request-id`.
+- **Implementation:** generated UUIDs server-side in request middleware;
+  installed a global safe exception filter that preserves 4xx HTTP response
+  bodies, maps all 5xx/unexpected errors to a generic body, and logs one JSON
+  object with request ID/method/query-free path/status only. CORS exposes
+  `X-Request-Id` to the configured SPA. Client-supplied request IDs are ignored.
+- **Green:** focused HTTP selection
+  `'generated request ID|generic 500|known client errors|exposes the server request ID'`
+  passed 4 tests; `pnpm --filter backend exec vitest run
+src/http/security-config.spec.ts` passed 6 tests. Assertions verify
+  authorization/body/query/error markers do not appear in logs or responses,
+  safe logs carry method/path/status/ID, known 400s remain intact, and CORS
+  exposes the generated ID.
+- **Middleware ordering refinement:** a new test asserted that an allowed
+  browser CORS preflight also receives an ID. The focused command
+  `pnpm --filter backend exec vitest run --config ./vitest.config.e2e.ts test/app.e2e-spec.ts -t 'allows only the configured SPA origin'`
+  first failed because the CORS handler short-circuited before request
+  context. Moving the ID middleware before body parsing and CORS made that
+  assertion pass. The combined focused selection then passed 6 HTTP tests.
+- **TDD limitations:** one early attempt failed on a missing test import and
+  was a setup failure, not Red; after correcting it, the behavioral Red above
+  was observed. Assertions for exact JSON log metadata fields were added after
+  implementation, so do not claim a separate Red for those fields. The initial
+  safe-error/request-ID implementation does not have a separate test-only
+  commit. The later CORS-preflight ordering refinement does: Red commit
+  `8779074` contains only the failing assertion; its implementation/Green
+  commit is pending. No history is fabricated.
+- **Refactor/broader verification:** `pnpm lint`, `pnpm typecheck`,
+  `pnpm build`, and `pnpm test` passed (backend 63 tests, frontend 84 tests).
+  `pnpm test:e2e` initially failed because sandbox localhost binding returned
+  `listen EPERM`; after the approved out-of-sandbox rerun, all 56 HTTP tests
+  passed. Prettier checks for changed source and learning/current/audit docs,
+  and `git diff --check`, passed. Lint retains two pre-existing
+  `typescript(unbound-method)` warnings in `backend/src/app.controller.spec.ts`.
+- **Security controls:** unexpected errors no longer expose details, IDs are
+  server-generated before body parsing/CORS, and logs omit secrets/query/body/
+  stack. HTTP receive deadlines are implemented; application and database
+  timeouts remain open.
+
+#### P6-01 third slice plan: bound HTTP request receipt time (2026-12-12)
+
+- **Scope:** configure Node's HTTP `headersTimeout` to 10 seconds and
+  `requestTimeout` to 30 seconds before listening. The current 100 KiB JSON
+  body cap remains. This is a server-side resource-abuse control for slow
+  headers/bodies; it does not cancel a controller, database query, or booking
+  transaction after the request has been received.
+- **Acceptance:** (1) the actual Nest HTTP server is configured with the
+  documented 10s header and 30s full-request receive limits before listen.
+  (2) existing 100 KiB body rejection, route throttles, response contracts,
+  and booking transaction behavior are unchanged. (3) tests inspect the Node
+  server's configured timeout values rather than relying on timing-sensitive
+  network sleeps. (4) docs state scope and trade-off; no latency SLA is
+  invented.
+- **Flow/security:** untrusted client -> Node HTTP parser -> header/body
+  receive deadline and body byte cap -> Express JSON parser -> DTOs and
+  application code. Limits protect file descriptors/request buffers and
+  reduce slow-client availability abuse. These timeouts are not a database
+  statement timeout or end-to-end handler deadline.
+- **Affected files:** new `backend/src/http/http-server-timeouts.ts`,
+  `backend/src/main.ts`, `backend/test/app.e2e-spec.ts`, security baseline or
+  environment/runbook documentation, implementation plan/current status.
+  No package, UI/API contract, schema, or migration changes.
+- **Alternatives/trade-offs:** retain Node's defaults (five minutes for full
+  request receipt) or use a generic socket inactivity timeout. The defaults
+  leave slow uploads open longer; socket inactivity timeouts can kill active
+  long operations and are not the intended boundary. Select explicit receive
+  deadlines because request bodies are already bounded to 100 KiB. Ten/30
+  seconds are local operational safeguards, not product performance targets.
+- **Verification/TDD:** first assert the Nest server exposes the chosen
+  deadlines before app startup; the existing default values should fail those
+  assertions behaviorally. Then add the small configuration function and
+  wire it before listen; rerun the same focused test and body-size HTTP tests.
+  No timing/sleep-based socket test is required to prove values are applied.
+- **Rollback/failure:** remove the config call/helper to return to Node
+  defaults. Very slow legitimate clients may get HTTP 408; retain the body cap
+  and document the conservative receive window. No persistent or database
+  impact.
+
+#### P6-01 third-slice TDD evidence
+
+- **Red (2026-12-12):**
+  `pnpm --filter backend exec vitest run --config ./vitest.config.e2e.ts test/app.e2e-spec.ts -t 'bounds time allowed'`
+  failed the behavioral assertion: expected `headersTimeout` 10000 but the
+  actual Node server retained its 60000 ms default. The request-timeout
+  assertion was not reached in that run.
+- **Implementation and Green:** `configureHttpServerTimeouts` applies the
+  10-second header and 30-second full-request receipt values to the Nest Node
+  server before listen. The same focused test then passed. A combined focused
+  selection covering timeout configuration, request IDs, safe 500s, client
+  errors, and CORS preflight passed 6 selected HTTP tests.
+- **Refactor verification:** `pnpm test:e2e` passed all 56 HTTP tests after
+  localhost binding was permitted; `pnpm test` passed 63 backend and 84
+  frontend tests; lint/typecheck/build, targeted Prettier checks, and
+  `git diff --check` passed. The focused timeout assertion inspects server
+  configuration rather than relying on slow socket sleeps. PostgreSQL-backed
+  tests remain blocked by unavailable local server `127.0.0.1:55432` (P1001).
+- **Evidence boundary:** no downstream controller cancellation, PostgreSQL
+  statement timeout, connection timeout, or production proxy timeout is
+  claimed. No separate TDD commits exist; chronology is recorded honestly.
+
+#### P6-01 OWASP evidence map
+
+- Added [OWASP security mapping](../security/owasp-security-mapping.md), a
+  working evidence/gap map for ASVS 5.0.0 Level 2 and OWASP Top 10:2025. It
+  links claims to current controls and records missing verification; it is not
+  a certification or a security test. This is documentation-only, so
+  behavior-change Red-Green testing does not apply.
 
 ### P6-02 — CI, test strategy, and supply-chain checks
 
@@ -1816,7 +1990,7 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
   audit. No GitHub Actions run has occurred yet.
 - Documentation-only/workflow configuration: application-behavior TDD is not
   applicable. `pnpm --filter @event-booking/backend exec prettier --check
-  ../.github/workflows/ci.yml` and `git diff --check` passed.
+../.github/workflows/ci.yml` and `git diff --check` passed.
 - `pnpm lint` passed with the two pre-existing
   `typescript(unbound-method)` warnings in `backend/src/app.controller.spec.ts`;
   `pnpm typecheck`, `pnpm build`, and `pnpm test` passed (backend 57 tests,
@@ -1837,6 +2011,13 @@ choices are resolved. P4-01 is complete and remains on the same phase branch.
 - **Result:** Partial, not Verified. The workflow syntax and constituent
   non-DB checks pass locally; PostgreSQL cannot be exercised locally, the
   advisory makes the audit step fail, and the remote workflow has not run.
+- **Latest P6 branch rerun:** backend 63 unit tests and frontend 84 tests
+  passed with `pnpm test`; all 56 HTTP tests passed with `pnpm test:e2e` after
+  the authorized localhost-capable rerun. `pnpm lint`, `pnpm typecheck`,
+  `pnpm build`, targeted Prettier, and `git diff --check` passed. The guarded
+  PostgreSQL test returned P1001 at `127.0.0.1:55432`; the production audit
+  still reports one high advisory; no GitHub Actions run exists. P6-02 remains
+  Partial.
 
 ### P6-03 — Accessibility, compatibility, and performance review
 
