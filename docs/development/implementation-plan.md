@@ -2768,6 +2768,38 @@ only for admins` failed because the route returned 404 instead of the expected
   and inspect the actual GitHub run. Workflow wiring is documentation/config
   work, so application Red-Green testing does not apply.
 
+#### P6-02 stabilize registration session test under CI load (2026-12-12; before test edit)
+
+- **Observed failure/Red:** remote run `48989467370` failed the existing
+  `App > registers through the API and keeps the issued session in memory`
+  assertion because the Sign out button was absent. The fixture's JWT expires
+  only 60 seconds after creation. The same focused test passes locally; the
+  remote failure is genuine but its timing cause is not yet proven.
+- **Scope/acceptance:** keep the existing assertion for a successful
+  registration and in-memory session, but issue a synthetic test token valid
+  for one hour so unrelated runner queue/load time cannot expire the fixture.
+  Confirm the test still verifies no local/session storage persistence and
+  reload clears the session. Do not modify runtime token/session policy.
+- **Layers/data flow:** test fixture in `frontend/src/App.test.tsx`; API,
+  runtime DTO, component behavior, database, and deployment are unchanged.
+- **Security:** token is synthetic test data, never a credential; the test
+  still checks tokens are absent from persistent browser storage. No caller,
+  authorization, or production trust boundary changes.
+- **Alternative/trade-off:** increasing only fixture lifetime is a small
+  robustness change. Weakening/removing the assertion or adding test retries
+  would hide a real session failure and is not selected. A one-hour JWT
+  lifetime mirrors a typical active test session while avoiding timing noise.
+- **Rollback/verification:** restore the original expiry if a stable clock is
+  introduced for the full test; no product/data rollback. The reported remote
+  assertion is Red evidence. Rerun the focused test and full frontend suite,
+  then push and inspect a fresh CI run. Since this changes only a test fixture,
+  no production behavior test or migration applies.
+- **Local Green evidence:**
+  `pnpm --filter @event-booking/frontend exec vitest run src/App.test.tsx -t
+  'registers through the API and keeps the issued session in memory'
+  --reporter=dot` passed (1 test); `pnpm test` passed backend 78/78 and
+  frontend 102/102. The remote workflow rerun remains pending.
+
 #### Initial P6-02 implementation and verification evidence (2026-12-12; superseded by the latest verification below)
 
 - Added `.github/workflows/ci.yml`: Node 24 from `.nvmrc`, frozen pnpm 11.24.0

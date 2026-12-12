@@ -297,7 +297,7 @@ describe("App", () => {
           email: "attendee@example.com",
           role: "ATTENDEE",
         },
-        accessToken: tokenExpiringAt(Date.now() + 60_000),
+        accessToken: tokenExpiringAt(Date.now() + 60 * 60_000),
       }),
     );
     const user = userEvent.setup();
