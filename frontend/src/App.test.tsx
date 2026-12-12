@@ -45,7 +45,6 @@ function renderAt(path: string) {
 
 describe("App", () => {
   beforeEach(() => {
-    vi.useRealTimers();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(eventPage)));
   });
 
@@ -323,6 +322,11 @@ describe("App", () => {
       }),
     );
     expect(
+      await screen.findByRole("heading", {
+        name: "Find your next great experience.",
+      }),
+    ).toBeInTheDocument();
+    expect(
       await screen.findByRole("button", { name: "Sign out" }),
     ).toBeInTheDocument();
     expect(screen.getByText("attendee@example.com")).toBeInTheDocument();
@@ -369,7 +373,9 @@ describe("App", () => {
       }),
     );
     const signOut = await screen.findByRole("button", { name: "Sign out" });
-    fireEvent.click(signOut);
+    await act(async () => {
+      fireEvent.click(signOut);
+    });
     expect(
       await screen.findByRole("link", { name: "Sign in" }),
     ).toBeInTheDocument();

@@ -2834,7 +2834,20 @@ only for admins` failed because the route returned 404 instead of the expected
   failures are the evidence motivating the isolation change.
 - **Local verification:** after setting `fileParallelism: false`, `pnpm test`
   passed backend 78/78 and frontend 102/102; frontend suite duration reported
-  36.94 seconds. Remote confirmation is pending.
+  36.94 seconds. Remote run `48991816425` still failed the same two auth
+  assertions, so serial execution was ineffective and will be reverted. Running
+  the app test directly with `CI=true` locally passed 33/33, so CI mode alone
+  does not reproduce the issue.
+- **Next P6-02 diagnostic plan (before test edit):** revert the unhelpful
+  `fileParallelism: false` and `vi.useRealTimers()` guard. Await an async
+  `act` around the existing logout click, and assert the registration route
+  transition before checking its signed-in navigation. This should expose the
+  actual UI state without changing production code. Run the focused/full local
+  suites, then inspect the next remote failure or pass. No product/data/API
+  change; test-only, no migration or deployment effect.
+- **Local verification:** the two focused auth assertions passed (2 tests);
+  `pnpm test` passed backend 78/78 and frontend 102/102 with the normal
+  parallel runner. GitHub confirmation is pending.
 
 #### Initial P6-02 implementation and verification evidence (2026-12-12; superseded by the latest verification below)
 
