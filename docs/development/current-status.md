@@ -10,7 +10,7 @@ planned functionality. It contains no local environment values or credentials.
 **P6 is in progress on `feature/phase-6-ci`**, created from pushed P5 commit
 `a088374`. P6-02's CI workflow is Partial: local non-DB checks pass, but the
 isolated PostgreSQL server is unavailable, the dependency audit detects a high
-Prisma-toolchain advisory, and no remote Actions run exists. P6-01 is active.
+Prisma-toolchain advisory, and no remote Actions run exists. P6-01 is Partial.
 Its implemented slices add API security headers and exact-origin CORS, generic
 unexpected-error responses, redacted structured error logs, server-generated
 request IDs, and Node HTTP header/request receipt timeouts. The OWASP evidence
