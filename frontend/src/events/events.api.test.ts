@@ -20,6 +20,7 @@ const page = {
 describe('fetchEvents', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
   })
 
   it('uses the public list endpoint when no filters are provided', async () => {
@@ -38,6 +39,7 @@ describe('fetchEvents', () => {
   })
 
   it('uses the configured API origin for production requests', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.test')
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => page,

@@ -1,3 +1,5 @@
+import { apiUrl } from '../api/api-url'
+
 export interface BookingReceipt {
   id: string;
   eventId: string;
@@ -27,7 +29,7 @@ export async function bookTickets(
   accessToken: string,
 ): Promise<BookingReceipt> {
   const response = await fetch(
-    `/api/events/${encodeURIComponent(eventId)}/book`,
+    apiUrl(`/api/events/${encodeURIComponent(eventId)}/book`),
     {
       method: "POST",
       headers: {

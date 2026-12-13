@@ -1,3 +1,5 @@
+import { apiUrl } from '../api/api-url'
+
 export const EVENT_CATEGORIES = [
   'CONCERT',
   'CONFERENCE',
@@ -81,7 +83,7 @@ export async function fetchEvents(
 
   const endpoint =
     searchCriteria.length > 0 ? '/api/events/search' : '/api/events'
-  const response = await fetch(`${endpoint}?${parameters.toString()}`, { signal })
+  const response = await fetch(apiUrl(`${endpoint}?${parameters.toString()}`), { signal })
   const payload: unknown = await readResponseBody(response)
 
   if (!response.ok) {

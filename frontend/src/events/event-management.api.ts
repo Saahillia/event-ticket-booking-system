@@ -1,3 +1,5 @@
+import { apiUrl } from '../api/api-url'
+
 import type { CreateEventFormData, EventFormFields } from './event.types'
 import type {
   ArchivedEventPage,
@@ -142,7 +144,7 @@ async function sendRequest(
   accessToken: string,
   signal?: AbortSignal,
 ): Promise<unknown> {
-  const response = await fetch(endpoint, {
+  const response = await fetch(apiUrl(endpoint), {
     method,
     headers: {
       Authorization: `Bearer ${accessToken}`,

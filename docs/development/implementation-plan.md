@@ -3445,12 +3445,58 @@ admins` with `404` instead of `401`, proving the documented API route was
 
 ### P7-01 — Deployment and live operations
 
-- **Status:** Not started
+- **Status:** In progress
 - **Scope decision:** deployment is optional in the PDF; the user selected
-  Vercel and asked to deploy after the current code, documentation, and GitHub
-  work is complete. Do not start P7 before P6 is ready. A managed database
-  provider/region and production operations still require explicit decisions
-  and evidence.
+  Vercel. PRs #1–#3 and P0-04 are complete and P6 is merged with passing CI.
+  The owner selected Neon and delegated the nearest available region: Neon
+  currently has Singapore (`aws-ap-southeast-1`), not Mumbai; Vercel supports
+  Singapore (`sin1`), so both will be colocated. The owner selected Neon
+  PostgreSQL for shared rate-limit counters. Deployment will use separate
+  Vercel projects for `frontend/` and `backend/`; the user will configure them
+  manually in the dashboard. Account provisioning, production secrets,
+  migration/restore execution, and live smoke tests remain external steps.
+- **Pre-implementation plan (2026-12-13):** Use this single P7 card to prepare
+  two Vercel monorepo projects, configurable frontend API origin, a serverless
+  NestJS entry/build, Singapore function placement, controlled production
+  migration instructions, and shared rate-limit storage backed by Neon. Flow:
+  browser HTTPS requests use `VITE_API_BASE_URL`; API HTTPS permits only the
+  exact configured `WEB_ORIGIN`; Nest auth/role/ownership guards remain in the
+  API; counters are persisted with an atomic PostgreSQL operation and short
+  expiry; application data stays behind Prisma. Keep migrations separate from
+  application build/deploy and use a distinct migration role. Do not add
+  payments, new user data, or new product routes. Red-Green-Refactor applies to
+  the API URL resolver and shared counter behavior; PostgreSQL integration must
+  prove concurrent atomic increments/expiration. UI runtime behavior is only
+  the configured API host; document missing-account/secret setup as operator
+  steps. Security review covers CORS, proxy trust, credentials, SQL bounds,
+  log redaction, and no frontend secret exposure. Alternatives: one Vercel
+  project with cross-platform routing, rejected because independent monorepo
+  roots cleanly isolate static SPA and API; Redis, rejected after the owner
+  selected the existing Neon database as shared storage; migrations in Vercel
+  build, rejected because preview/concurrent builds must not mutate production
+  schema. Trade-off: DB-backed limits add a write to throttled requests and
+  depend on database availability, but share the durable DB boundary without
+  another service. Rollback: route frontend to the prior API base and revert
+  the serverless deployment; the additive limiter table can remain unused.
+  Risks pending: Neon project/secrets/roles and backup policy, production
+  migration/restore drill, Vercel account linking, live smoke test. Official
+  region and runtime references: Vercel [NestJS on Vercel](https://vercel.com/docs/frameworks/backend/nestjs),
+  [function regions](https://vercel.com/docs/functions/configuring-functions/region),
+  and [Neon regions](https://neon.com/docs/introduction/regions).
+- **TDD evidence — frontend API origin:** acceptance criterion is that a
+  configured public API origin receives all browser API calls while local
+  default requests remain root-relative. Red: with
+  `VITE_API_BASE_URL=https://api.example.test`,
+  `pnpm --filter @event-booking/frontend exec vitest run
+  src/events/events.api.test.ts -t 'configured API origin'` failed because
+  `fetchEvents` sent `/api/events?...` instead of the configured origin. Green:
+  after adding `apiUrl` and routing all frontend API clients through it, the
+  focused command passed. Broader verification: `pnpm --filter
+  @event-booking/frontend test` passed 103 tests; frontend typecheck, lint, and
+  build passed. No coverage claim is made. A test-harness issue was caught when
+  the first full suite showed `import.meta.env` was captured before the test
+  override; the helper now reads the build-time value at request construction,
+  and the full suite passes with a per-test environment stub.
 - **Outcome:** safely expose the verified product and operate it responsibly.
 - **UI:** production frontend uses HTTPS, correct API origin, no development
   banner, dead links, test fixture data or debug controls.
