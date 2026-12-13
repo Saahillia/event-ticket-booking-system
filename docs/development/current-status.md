@@ -4,20 +4,25 @@
 
 ## Latest verification snapshot (2026-12-13)
 
-P7 deployment-readiness is in progress on `feature/p7-vercel-readiness`. The
-owner selected Neon Singapore (`aws-ap-southeast-1`) paired with Vercel
-Singapore (`sin1`), Neon PostgreSQL for shared rate limits, and manual Vercel
-dashboard setup. Frontend API-origin configuration, a PostgreSQL-backed shared
-limiter, Vercel project configuration, and migration/admin-bootstrap workflows
-are prepared locally. Fresh verification passed `pnpm test` (backend 79,
-frontend 103), `pnpm test:e2e` (74), the guarded PostgreSQL suite (29),
-`pnpm lint`, `pnpm typecheck`, and `pnpm build`. The PostgreSQL suite found no
-pending migrations after applying the limiter migration. No Vercel project,
-hosted database, production secrets, live deployment, backup/restore drill, or
-production smoke test exists yet.
-The project is not ready for public production deployment. See P7-01 and the
-Vercel/Neon runbook for the local evidence, outstanding checks, and operator
-steps. P7 is not merged into `main` yet.
+P7 deployment-readiness was merged into `main` by PR #4 at
+`bac4a91653b450bb01e6192d2b5741092d9b32d0`. The owner selected Neon Singapore
+(`aws-ap-southeast-1`) paired with Vercel Singapore (`sin1`), Neon PostgreSQL
+for shared rate limits, and manual Vercel dashboard setup. Frontend API-origin
+configuration, a PostgreSQL-backed shared limiter, Vercel project
+configuration, and migration/admin-bootstrap workflows are in `main`. A
+Vercel backend build on that commit failed because Prisma Client generation
+did not run before NestJS compilation. The follow-up fix on
+`fix/p7-prisma-client-generation` makes `backend` build run `prisma generate`
+before `nest build`; both `pnpm --filter @event-booking/backend run build` and
+`pnpm build` pass locally. The fix is not yet in `main`, and a successful live
+deployment or hosted readiness test is not verified. The previously recorded
+local verification passed `pnpm test` (backend 79, frontend 103),
+`pnpm test:e2e` (74), the guarded PostgreSQL suite (29), `pnpm lint`,
+`pnpm typecheck`, and `pnpm build`; the PostgreSQL suite found no pending
+migrations after applying the limiter migration. Public production readiness
+is still blocked by hosted database/secret verification, a successful deploy,
+production smoke checks, backup/restore evidence, and operations controls. See
+P7-01 and the Vercel/Neon runbook for current evidence and next steps.
 
 This snapshot supersedes earlier test counts recorded below for the current
 P7 worktree. `pnpm install --frozen-lockfile` passed. `pnpm test` passed:

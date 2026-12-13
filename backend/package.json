@@ -10,7 +10,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "build": "nest build",
+    "build": "prisma generate && nest build",
     "dev": "node scripts/dev-local.mjs",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
