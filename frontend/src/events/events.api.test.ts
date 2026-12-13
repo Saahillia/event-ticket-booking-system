@@ -20,6 +20,7 @@ const page = {
 describe('fetchEvents', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
   })
 
   it('uses the public list endpoint when no filters are provided', async () => {
@@ -33,6 +34,22 @@ describe('fetchEvents', () => {
 
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/events?page=1&limit=20',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    )
+  })
+
+  it('uses the configured API origin for production requests', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.test')
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => page,
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await fetchEvents({ page: 1, limit: 20 }, new AbortController().signal)
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.example.test/api/events?page=1&limit=20',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
   })

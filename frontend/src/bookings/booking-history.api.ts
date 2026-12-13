@@ -1,3 +1,5 @@
+import { apiUrl } from '../api/api-url'
+
 export interface BookingHistoryItem {
   id: string
   eventId: string
@@ -43,7 +45,7 @@ export async function fetchMyBookings(
     throw new RangeError('Booking history limit must be between 1 and 50.')
   }
 
-  const response = await fetch(`/api/bookings/me?page=${page}&limit=${limit}`, {
+  const response = await fetch(apiUrl(`/api/bookings/me?page=${page}&limit=${limit}`), {
     headers: { Authorization: `Bearer ${accessToken}` },
     signal,
   })
@@ -89,7 +91,7 @@ export async function cancelMyBooking(
   accessToken: string,
 ): Promise<void> {
   const response = await fetch(
-    `/api/bookings/${encodeURIComponent(bookingId)}/cancel`,
+    apiUrl(`/api/bookings/${encodeURIComponent(bookingId)}/cancel`),
     {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}` },

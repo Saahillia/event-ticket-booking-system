@@ -9,6 +9,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 const originalJwtSecret = process.env.JWT_SECRET;
 const originalPublicRateLimit = process.env.EVENT_PUBLIC_RATE_LIMIT;
 const originalPublicRateTtl = process.env.EVENT_PUBLIC_RATE_TTL_MS;
+const originalVercel = process.env.VERCEL;
 
 describe('Public event discovery rate limit (e2e)', () => {
   let app: INestApplication<App>;
@@ -17,6 +18,7 @@ describe('Public event discovery rate limit (e2e)', () => {
     process.env.JWT_SECRET = 'p3-public-rate-test-secret-more-than-32-bytes';
     process.env.EVENT_PUBLIC_RATE_LIMIT = '1';
     process.env.EVENT_PUBLIC_RATE_TTL_MS = '60000';
+    process.env.VERCEL = '1';
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -47,18 +49,30 @@ describe('Public event discovery rate limit (e2e)', () => {
     restoreEnvironment('JWT_SECRET', originalJwtSecret);
     restoreEnvironment('EVENT_PUBLIC_RATE_LIMIT', originalPublicRateLimit);
     restoreEnvironment('EVENT_PUBLIC_RATE_TTL_MS', originalPublicRateTtl);
+    restoreEnvironment('VERCEL', originalVercel);
   });
 
   it('limits each public route and returns a positive Retry-After value', async () => {
-    await request(app.getHttpServer()).get('/api/events').expect(200);
-    const limited = await request(app.getHttpServer())
+    const server = app.getHttpServer();
+    await request(server)
       .get('/api/events')
-      .set('X-Forwarded-For', '203.0.113.99')
+      .set('x-vercel-forwarded-for', '203.0.113.99')
+      .expect(200);
+    await request(server)
+      .get('/api/events')
+      .set('x-vercel-forwarded-for', '203.0.113.100')
+      .expect(200);
+    const limited = await request(server)
+      .get('/api/events')
+      .set('x-vercel-forwarded-for', '203.0.113.99')
       .expect(429);
 
     expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
 
-    await request(app.getHttpServer()).get('/api/events/search').expect(200);
+    await request(server)
+      .get('/api/events/search')
+      .set('x-vercel-forwarded-for', '203.0.113.99')
+      .expect(200);
   });
 });
 

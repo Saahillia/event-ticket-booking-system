@@ -76,3 +76,13 @@ model Booking {
   @@index([eventId])
   @@map("bookings")
 }
+
+model RateLimitCounter {
+  key          String    @id @db.VarChar(64)
+  totalHits    Int       @default(0) @map("total_hits") @db.Integer
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz
+  blockedUntil DateTime? @map("blocked_until") @db.Timestamptz
+
+  @@index([expiresAt])
+  @@map("rate_limit_counters")
+}

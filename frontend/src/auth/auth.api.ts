@@ -1,4 +1,5 @@
 import type { AuthCredentials } from './auth.types'
+import { apiUrl } from '../api/api-url'
 
 export interface AuthUser {
   id: string
@@ -40,7 +41,7 @@ async function authenticate(
   endpoint: string,
   credentials: AuthCredentials,
 ): Promise<AuthSession> {
-  const response = await fetch(endpoint, {
+  const response = await fetch(apiUrl(endpoint), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(credentials),
