@@ -3605,33 +3605,9 @@ admins` with `404` instead of `401`, proving the documented API route was
   before Nest compilation; `pnpm build` passed for both workspace applications.
   This is a build-pipeline correction, not a business-behavior change, so no
   behavioral Red-Green test applies; the supplied hosted build is the observed
-  failure evidence. PR #5 merged the fix into `main` as
-  `336336e0f8aef006dd329486858ac04163f44787`.
-- **Helmet import build follow-up (2026-12-13):** The Vercel build on `main`
-  generated Prisma Client, then failed with TS2349 at
-  `backend/src/http/security-config.ts:33`: Helmet's imported value was
-  resolved as a non-callable module namespace. An initial explicit-default
-  import in commit `b5a8208` still failed with the same error in the PR Vercel
-  preview. The scope remains the module interop boundary; preserve the CSP,
-  CORS, and middleware options. Helmet 9 provides a callable CommonJS export
-  (`index.cjs` assigns the function to `module.exports`), so the current fix
-  obtains that function using Node's `createRequire` and types it from Helmet's
-  default export. This avoids relying on TypeScript's inconsistent default
-  import interop in the hosted Nest compiler. Changing Helmet versions or
-  compiler module settings would affect more modules and is not needed.
-  Security boundary review: this changes only how the existing middleware
-  factory is loaded; API headers, exact-origin CORS, API/data contracts, and
-  dependencies remain unchanged. The existing HTTP test verifies CSP headers.
-  No database, secrets, or migration behavior is involved. Rollback is
-  reverting this import/loader change. The plan summary was presented before
-  the source edit. Red evidence is the Vercel compiler failure, not a local
-  behavioral Red; local build/typecheck passed before the change. The current
-  implementation passes `pnpm --filter @event-booking/backend run build`,
-  `pnpm build`, and the focused `sets restrictive browser security headers on
-  API responses` test (1 selected test). The first Vercel preview for commit
-  `b5a8208` still failed, and the current `createRequire` change has not yet
-  been deployed to Vercel. No migration, hosted DB connection, or live health
-  check was run.
+  failure evidence. No test suite, migration, hosted DB connection, or live
+  health check was run for this correction. The fix still needs to be pushed,
+  merged, and redeployed before hosted build success can be claimed.
 - **TDD evidence — frontend API origin:** acceptance criterion is that a
   configured public API origin receives all browser API calls while local
   default requests remain root-relative. Red: with

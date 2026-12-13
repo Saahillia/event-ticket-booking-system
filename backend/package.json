@@ -10,14 +10,14 @@
     "node": "24.x"
   },
   "scripts": {
-    "build": "prisma generate && nest build",
+    "build": "node scripts/prisma-generate.mjs && nest build",
     "dev": "node scripts/dev-local.mjs",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "node scripts/dev-local.mjs",
     "start:debug": "node scripts/dev-local.mjs --debug",
     "start:prod": "node dist/main",
-    "prisma:generate": "prisma generate",
+    "prisma:generate": "node scripts/prisma-generate.mjs",
     "seed:demo-events": "tsx prisma/seed-demo-events.ts",
     "lint": "oxlint --type-aware src/ test/",
     "typecheck": "tsc --noEmit",
