@@ -37,6 +37,21 @@ describe('fetchEvents', () => {
     )
   })
 
+  it('uses the configured API origin for production requests', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => page,
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await fetchEvents({ page: 1, limit: 20 }, new AbortController().signal)
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.example.test/api/events?page=1&limit=20',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    )
+  })
+
   it('rejects malformed event data instead of treating it as a valid page', async () => {
     vi.stubGlobal(
       'fetch',
