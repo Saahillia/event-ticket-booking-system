@@ -1,6 +1,6 @@
 # Security and implementation readiness audit
 
-**Reviewed:** 2026-12-13 (P7-01 local configuration review)
+**Reviewed:** 2026-12-13 (P7-01 local configuration and Vercel build follow-up)
 **Method:** Static inspection plus Phase 2, P3-01, P3-02, P4-01/P4-02, P5,
 current P6 checks, and the P7-01 local verification recorded in the
 [implementation plan](../development/implementation-plan.md): frontend 103,
@@ -17,14 +17,17 @@ checks pass. The original P1 worktree remains preserved separately.
 
 ## Result
 
-The repository now has locally prepared Vercel/Neon configuration, a
-PostgreSQL-backed shared limiter, and protected manual production
-migration/admin-bootstrap workflows. These are not yet a hosted deployment.
-The application is **not ready for public production exposure**: no Vercel or
-Neon project, production secret/role, live deployment, complete browser-to-API
-journey, restore drill, monitoring/alert ownership, or production incident and
-rotation procedure has been verified. The P7 limiter and configuration changes
-are on `feature/p7-vercel-readiness` and have not been merged into `main`.
+The repository has Vercel configuration, a PostgreSQL-backed shared limiter,
+and protected manual production migration/admin-bootstrap workflows. P7 was
+merged into `main` by PR #4 (`bac4a91653b450bb01e6192d2b5741092d9b32d0`). A
+Vercel backend build on that commit failed because Prisma Client generation
+was missing before NestJS compilation. The follow-up package build fix is
+locally verified on `fix/p7-prisma-client-generation` but is not yet deployed.
+The application is **not ready for public production exposure**: a successful
+backend deployment, hosted database readiness, complete browser-to-API
+journey, restore drill, monitoring/alert ownership, and production incident
+and rotation procedure have not been verified. Do not infer hosted database
+readiness from the existence of a Vercel environment variable.
 
 Use this audit with the [security baseline](security-baseline.md),
 [requirements traceability](../requirements/assessment-traceability.md), and

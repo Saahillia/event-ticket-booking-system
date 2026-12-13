@@ -3446,6 +3446,36 @@ admins` with `404` instead of `401`, proving the documented API route was
 ### P7-01 — Deployment and live operations
 
 - **Status:** In progress
+- **Vercel clean-install build follow-up plan (2026-12-13):** Scope is the
+  backend package build pipeline only. The user-provided Vercel log for merge
+  commit `bac4a91` shows a clean pnpm install followed by `pnpm run build` /
+  `nest build`, which failed because generated Prisma Client exports (`Prisma`,
+  `Role`, models, and client methods) were absent. Acceptance: running the
+  package build must execute `prisma generate` before NestJS compilation so
+  those types exist after a clean install; it must not connect to PostgreSQL or
+  apply migrations. Affected implementation layer: `backend/package.json`;
+  evidence/status updates: this P7-01 card, `current-status.md`, and the
+  security readiness audit's deployment state. No product routes, API/data
+  contracts, schema, migration, user data, or UI behavior change. The Vercel
+  builder is an external build caller; it reads the repo's build script, and
+  Prisma Client generation reads only the checked-in schema/config. Keep the
+  database migration in the protected manual workflow. Do not inspect or print
+  any environment value. Security review: generation needs no database access,
+  but Prisma config requires the build environment's `DATABASE_URL` to be
+  defined; no value is logged or bundled into frontend output. Alternative:
+  configure a Vercel-only build override; rejected because it would let local,
+  CI, and hosted package builds diverge. Trade-off: every backend build spends
+  time generating the client, while keeping schema and generated types
+  synchronized from a clean dependency install. Rollback is reverting the
+  package build-script change; no database or deployment rollback is involved.
+  Verification plan: run `pnpm --filter @event-booking/backend run build` and
+  the workspace build, confirm output includes Prisma generation before Nest
+  compilation, then run `git diff --check`. This packaging fix has no
+  business-behavior Red-Green test; use the supplied failed Vercel build as
+  diagnostic evidence, not as a claimed TDD Red result. Interview explanation:
+  generated ORM types are build artifacts, so a clean CI/serverless build must
+  create them from the committed schema before compiling code that imports
+  them.
 - **Scope decision:** deployment is optional in the PDF; the user selected
   Vercel. PRs #1–#3 and P0-04 are complete and P6 is merged with passing CI.
   The owner selected Neon and delegated the nearest available region: Neon
@@ -3560,8 +3590,24 @@ admins` with `404` instead of `401`, proving the documented API route was
   `pnpm typecheck`, and `pnpm build`. The PostgreSQL command reported no
   pending migrations. This does not verify hosted deployment or create missing
   assessment artifacts. The assessment handover remains for P8-01; P7-01 is
-  still in progress pending hosted operator checks and integration into
-  `main`.
+  still in progress pending hosted operator checks. Its earlier merge blocker
+  was resolved by PR #4, as recorded in the post-merge follow-up below.
+- **Post-merge Vercel build follow-up (2026-12-13):** P7 was merged into
+  `main` by PR #4 (merge commit `bac4a91653b450bb01e6192d2b5741092d9b32d0`);
+  the PR-triggered quality/PostgreSQL and GitGuardian checks passed. The user
+  supplied Vercel build logs for that commit. A clean install followed by
+  `pnpm run build` failed because `nest build` ran before Prisma Client was
+  generated, producing missing generated exports/types. The package build now
+  runs `prisma generate && nest build` first. This keeps generated ORM types
+  synchronized with the checked-in Prisma schema and does not run migrations.
+  Verification on `fix/p7-prisma-client-generation`: `pnpm --filter
+  @event-booking/backend run build` passed and logged Prisma Client generation
+  before Nest compilation; `pnpm build` passed for both workspace applications.
+  This is a build-pipeline correction, not a business-behavior change, so no
+  behavioral Red-Green test applies; the supplied hosted build is the observed
+  failure evidence. No test suite, migration, hosted DB connection, or live
+  health check was run for this correction. The fix still needs to be pushed,
+  merged, and redeployed before hosted build success can be claimed.
 - **TDD evidence — frontend API origin:** acceptance criterion is that a
   configured public API origin receives all browser API calls while local
   default requests remain root-relative. Red: with

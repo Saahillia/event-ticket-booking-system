@@ -1,10 +1,14 @@
 # Vercel and Neon deployment runbook
 
-**Status:** configuration prepared; no Neon project, Vercel project, production
-secret, live deployment, or production smoke test has been created or verified.
-The P7 deployment changes are on `feature/p7-vercel-readiness` and are not
-merged into `main`; configuring a Vercel project is safe, but do not deploy
-`main` until the reviewed P7 changes have been merged there.
+**Status:** P7 configuration was merged into `main` by PR #4 at
+`bac4a91653b450bb01e6192d2b5741092d9b32d0`. A Vercel backend build was
+attempted on that commit and failed because Prisma Client generation did not
+run before NestJS compilation. A local follow-up on
+`fix/p7-prisma-client-generation` adds Prisma generation to the backend build;
+it must be merged and redeployed before Vercel build success is verified. A
+hosted deployment, database readiness check, and production smoke test have
+not been verified. Follow the deployment steps below after the build fix is
+merged; keep the service protected until all checks pass.
 
 This repository is a pnpm monorepo with a static React/Vite SPA and a NestJS
 REST API. Use two Vercel projects from the same GitHub repository. The SPA uses
