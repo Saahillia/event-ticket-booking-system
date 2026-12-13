@@ -96,6 +96,13 @@ keep it out of logs, error responses, screenshots, and AI prompts.
 - Return HTTP `429` and a suitable `Retry-After` value. Avoid responses that
   reveal account existence. Consider both source network and account-level
   signals without enabling trivial account-lockout denial of service.
+- The current auth API defaults to 5 registration and 10 login requests per
+  15 minutes per client IP, with validated environment overrides. Its
+  process-local store is not a production multi-instance limit; use shared
+  storage and trusted proxy configuration before production exposure.
+- The Express API caps parsed JSON request bodies at 100 KiB. Preserve
+  endpoint-specific limits for future routes rather than relying on this cap
+  as the only input validation.
 - Bound pagination, query complexity, body sizes, and expensive search work.
   Add monitoring for limit trips and tune against legitimate traffic.
 
@@ -116,6 +123,10 @@ keep it out of logs, error responses, screenshots, and AI prompts.
 
 - Keep `.env`, `backend/.env`, production credentials, private keys, and tokens
   out of Git, logs, screenshots, and chat history. Commit placeholders only.
+- Keep test fixtures obviously synthetic and non-secret-shaped. To test request
+  size limits, place generated padding in an unrelated field instead of
+  constructing oversized password/token values that can trigger secret
+  scanners or normalize credential-like test data.
 - Store deployment secrets in the hosting platform's secret manager and limit
   access to the services/jobs that need each secret.
 - Rotate credentials immediately if exposed; do not copy credentials into
@@ -133,9 +144,18 @@ keep it out of logs, error responses, screenshots, and AI prompts.
 
 - Use structured logs and request/correlation IDs. Exclude passwords, tokens,
   connection strings, authorization headers, and unnecessary personal data.
+- Generate request IDs at the server boundary; do not trust a caller-supplied
+  value as the canonical ID. Expose the ID to browser clients only when CORS
+  allows the configured frontend origin. Keep error logs to an explicit
+  metadata allowlist and omit query strings, bodies, exception messages, and
+  stack traces.
 - Ensure unexpected errors are observable by operators but sanitized for
   clients. Do not silently catch failures or report success after a failed
   operation.
+- Bound HTTP header and request-body receipt time separately from handler,
+  database statement, and connection timeouts. Node's `headersTimeout` and
+  `requestTimeout` limit receipt of a complete request; they do not cancel
+  work already dispatched to application or database layers.
 - Separate liveness from readiness. Readiness should report whether required
   dependencies are available without leaking connection details.
 - Configure database connection/time limits and graceful shutdown. Add

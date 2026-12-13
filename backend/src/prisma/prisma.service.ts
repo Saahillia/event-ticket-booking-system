@@ -19,7 +19,7 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
 
     super({
       adapter,
-      log: ['error', 'warn'],
+      log: [],
     });
 
     this.pool = pool;
@@ -43,6 +43,30 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
       return true;
     } catch {
       this.logger.warn('Database readiness check failed.');
+      return false;
+    }
+  }
+
+  /**
+   * Checks that the application tables exist without reading user data or
+   * mutating the schema. Connectivity alone is not enough for readiness.
+   */
+  async isSchemaReady(): Promise<boolean> {
+    try {
+      const [tables] = await this.$queryRaw<
+        Array<{ users: boolean; events: boolean; bookings: boolean }>
+      >`SELECT
+        to_regclass('public.users') IS NOT NULL AS users,
+        to_regclass('public.events') IS NOT NULL AS events,
+        to_regclass('public.bookings') IS NOT NULL AS bookings`;
+
+      return (
+        tables?.users === true &&
+        tables.events === true &&
+        tables.bookings === true
+      );
+    } catch {
+      this.logger.warn('Database schema readiness check failed.');
       return false;
     }
   }

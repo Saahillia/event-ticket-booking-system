@@ -13,10 +13,20 @@ export class AppService {
   }
 
   async getReadiness() {
-    const isDbReady = await this.prisma.isHealthy();
+    const isDbConnected = await this.prisma.isHealthy();
+    if (!isDbConnected) {
+      return {
+        status: 'degraded',
+        database: 'disconnected',
+        schema: 'unknown',
+      } as const;
+    }
+
+    const isSchemaReady = await this.prisma.isSchemaReady();
     return {
-      status: isDbReady ? 'ok' : 'degraded',
-      database: isDbReady ? 'connected' : 'disconnected',
+      status: isSchemaReady ? 'ok' : 'degraded',
+      database: 'connected',
+      schema: isSchemaReady ? 'ready' : 'missing',
     };
   }
 }

@@ -1,10 +1,12 @@
 # Event Booking Platform
 
+**Project owner:** Saahil Lia · saahilklia22@gmail.com
+
 A full-stack event ticket booking application developed from the Incubyte Event Ticket Booking System assessment. The goal is to deliver a maintainable, testable product—not just the minimum endpoint checklist—with a clear domain model, secure APIs, responsive user experience, and documentation that evolves alongside implementation.
 
 ## Project status
 
-**Persistence foundation in progress.** The assessment, stack rationale, product scope, HLD, and separate React/NestJS applications are documented. A Prisma schema/configuration, NestJS database provider, and separate liveness/readiness routes exist. Prisma client generation, migrations, and PostgreSQL-backed integration checks must be verified before this foundation is complete. See [current project status](docs/development/current-status.md) and the [implementation plan](docs/development/implementation-plan.md). Learning notes will accompany implementation; learning is not a gate to progress.
+This checkout contains the attendee/admin SPA, NestJS REST API, Prisma/PostgreSQL persistence, authentication, event discovery/management, ticket booking, booking history/cancellation, and archived-event history. Local unit/UI, HTTP, PostgreSQL, lint, typecheck, build, and dependency audit checks pass; GitHub Actions run [48992705590](https://github.com/Saahillia/event-ticket-booking-system/actions/runs/48992705590) also passed all workflow steps on `feature/phase-6-ci`. It is **not ready for public deployment**: no Vercel routing/API configuration exists, the production database/provider/region are unselected, the request limiter is process-local, and production operational controls remain open. See [current project status](docs/development/current-status.md), the [implementation plan](docs/development/implementation-plan.md), and the [assessment audit](docs/development/project-audit.md) for evidence and remaining work.
 
 ## Product overview
 
@@ -23,7 +25,7 @@ Before starting each feature, we will confirm its acceptance criteria, API contr
 
 ## Application structure: SPA does not mean one giant page
 
-The assessment requires a **React single-page application (SPA)**. SPA describes how the browser application is delivered and navigated; it does **not** mean putting the whole product into one page or one oversized component. The frontend will be organized into route-level pages and feature-focused components, with shared UI and a typed API boundary. The exact routing library and module structure will be selected and documented in the frontend LLD before those features are implemented.
+The assessment requires a **React single-page application (SPA)**. SPA describes how the browser application is delivered and navigated; it does **not** mean putting the whole product into one page or one oversized component. The frontend uses React Router for route-level pages, feature-focused components, shared navigation, and typed API modules. Its routes and auth/session flow are described in the [domain LLD](docs/architecture/domain-low-level-design.md); P5 verification is recorded in the implementation plan.
 
 The backend is also not a single large controller: the NestJS API will be organized into cohesive modules and layers for HTTP handling, use-case orchestration, domain rules, and persistence. The frontend and backend remain separate applications that communicate through the REST API.
 
@@ -34,8 +36,8 @@ The backend is also not a single large controller: the NestJS API will be organi
 - **Web:** React, TypeScript, Vite, and Tailwind meet the assessment requirements and support a fast, responsive, modular SPA.
 - **Persistence:** PostgreSQL and Prisma are selected for relational integrity, transactional inventory updates, and versioned schema migrations.
 - **Quality:** Vitest powers backend and web tests, React Testing Library verifies UI behavior, Oxlint checks code, and Playwright end-to-end coverage is planned for user journeys.
-- **Authentication:** planned short-lived signed access tokens and Argon2id password hashes; these are not implemented yet.
-- **Local services:** Docker Compose will provide PostgreSQL for repeatable development and integration testing.
+- **Authentication:** P2-01 adds Argon2id hashing, short-lived JWT bearer tokens, API guards, reusable form components, and PostgreSQL-backed registration/login. P2-02 adds auth-route throttling and bounded JSON bodies. P5-01 connects the forms to those APIs and keeps the access token in React memory only; reloading requires another sign-in.
+- **Local services:** Docker Compose or Podman provides PostgreSQL for repeatable development and integration testing.
 
 The "why" and alternatives for the initial choices are in [ADR-001](docs/decisions/ADR-001-technology-stack.md). Each later design choice will be explained in its relevant architecture/learning documentation. AI and developer contributors must also follow [AGENTS.md](AGENTS.md), the [Copilot instructions](.github/copilot-instructions.md), and the [security baseline](docs/security/security-baseline.md).
 
@@ -57,55 +59,291 @@ AGENTS.md               Repository-wide AI/developer instructions
 prompts/               Add the unedited AI chat exports required for submission
 ```
 
+## Run it on a new computer
+
+The following setup is for local development on Linux, macOS, or Windows via
+WSL2. Use a supported Node.js 24 release and the pinned pnpm version. Do not
+copy a developer's `.env` files; create your own local values from the tracked
+templates.
+
 ## Getting started
 
-### Prerequisites
+Follow these commands from the repository root. They work on Linux, macOS, and
+Windows with WSL; use a terminal that has Node.js, pnpm, and your container
+runtime on `PATH`.
+
+### 1. Install prerequisites
 
 - Node.js 24 or newer
-- pnpm 11.24.0
-- Docker with Docker Compose
+- pnpm 11.24.0 (`corepack enable` then `corepack prepare pnpm@11.24.0 --activate`)
+- Docker Engine with the Compose plugin, or Podman
+- OpenSSL, to generate the local JWT signing secret
 
-### Install and run
+Clone the public repository after it has been published (replace the URL if
+the repository name changes), then enter its root directory:
 
 ```bash
-pnpm install
+git clone https://github.com/Saahillia/event-ticket-booking-system.git
+cd event-ticket-booking-system
+```
+
+Check the installed versions:
+
+```bash
+node --version
+pnpm --version
+docker --version
+docker compose version
+```
+
+If pnpm is not installed, activate the version pinned in this repository:
+
+```bash
+corepack enable
+corepack prepare pnpm@11.24.0 --activate
+```
+
+If you use Podman instead of Docker, check it with `podman --version` and
+`podman info`. The app's guarded backend command prefers a running Docker
+Engine, then falls back to Podman. PostgreSQL is bound to loopback only.
+
+### 2. Install packages and create local configuration
+
+```bash
+pnpm install --frozen-lockfile
 cp -n .env.example .env
 cp -n backend/.env.example backend/.env
+openssl rand -base64 48
+```
+
+Copy the last command's output into the `JWT_SECRET` value in `backend/.env`.
+Keep it private and do not commit either `.env` file. On PowerShell, use
+`Copy-Item -Path .env.example -Destination .env` and
+`Copy-Item -Path backend/.env.example -Destination backend/.env` only when the
+destination files do not already exist. Set `JWT_SECRET` in
+`backend/.env` using the output of `openssl rand -base64 48`.
+
+On Windows, run the commands in WSL2 for the closest match to the documented
+shell and container workflow. The PowerShell file-copy commands above are
+provided for users who create the two files outside WSL.
+
+The root `.env` configures the local container. `backend/.env` configures the
+API. The guarded dev runner overrides only `DATABASE_URL` for its own local
+startup, leaving both files untouched; the browser calls same-origin `/api`
+through Vite, so no frontend `.env` is needed.
+
+### 3. Start the database and apply migrations
+
+**Recommended: let the backend command do this automatically.** The command
+starts Docker Compose when Docker Engine is available, or starts/creates the
+`incubyte-postgres` Podman container otherwise. It checks the exact loopback
+database target, retries PostgreSQL startup, deploys the checked-in Prisma
+migrations, and only then launches Nest. If startup or migration fails, the
+backend exits before accepting API requests.
+
+To start Docker PostgreSQL yourself first (optional):
+
+```bash
 docker compose up -d postgres
+docker compose ps
+```
+
+For Podman, an existing container can be started with:
+
+```bash
+podman start incubyte-postgres
+podman ps
+```
+
+On a first Podman run, the backend dev command creates the container and its
+persistent `incubyte_postgres_data` volume automatically.
+
+### 4. Start the backend and frontend
+
+**One command:**
+
+```bash
 pnpm dev
 ```
 
-The web development server is available at `http://localhost:5173`; the API listens on `http://localhost:3000` and exposes process liveness at `http://localhost:3000/api/health` and database readiness at `http://localhost:3000/api/health/ready`. PostgreSQL runs locally on port `5432`. Product APIs do not yet use PostgreSQL; migration and PostgreSQL integration verification remain part of the persistence milestone.
-
-The root `.env` is for Docker Compose; `backend/.env` is for backend runtime configuration. Both are ignored by Git. The frontend currently needs no environment file because it has no API client configuration yet. See [environment configuration notes](docs/development/environment-configuration.md) before adding values.
-
-### Start applications individually
-
-Run each command from the repository root in its own terminal:
+This starts both applications in parallel. For separate terminals, run from
+the repository root:
 
 ```bash
-# Terminal 1: NestJS backend
+# Terminal 1: local database, migrations, then NestJS API
 pnpm --filter @event-booking/backend dev
+```
 
-# Terminal 2: React frontend
+```bash
+# Terminal 2: React/Vite frontend
 pnpm --filter @event-booking/frontend dev
 ```
 
-Or use `pnpm dev` to start both. The backend health endpoint is `http://localhost:3000/api/health`; the frontend is `http://localhost:5173`.
+Open <http://localhost:5173>. The API listens on <http://localhost:3000>.
+Check process liveness at <http://localhost:3000/api/health> and database plus
+schema readiness at <http://localhost:3000/api/health/ready>. Readiness must
+return `200` with `"schema":"ready"` before database-backed actions can work.
 
-To stop the local PostgreSQL container later, run `docker compose down` from the repository root. This stops the container but preserves its named data volume.
+Public registration creates attendee accounts only. Passwords are stored in
+PostgreSQL as Argon2id hashes and are never returned by the API. Visitors
+cannot create admin accounts. Admins are provisioned explicitly with the
+controlled seed; do not run it against a remote or production database.
+
+### 5. (Optional) Add demo events or provision a local admin
+
+The demo catalog seed accepts only the loopback `event_booking` database. Run
+it after the backend has applied migrations:
+
+```bash
+DATABASE_URL='postgresql://event_booking:local-only-change-me@127.0.0.1:5432/event_booking?schema=public' pnpm --filter @event-booking/backend seed:demo-events
+```
+
+For a local admin, first set a private `INITIAL_ADMIN_EMAIL` and a unique
+`INITIAL_ADMIN_PASSWORD` in `backend/.env`. Then explicitly target the known
+local database with this command so `.env` cannot send the seed to a remote
+host:
+
+```bash
+DATABASE_URL='postgresql://event_booking:local-only-change-me@127.0.0.1:5432/event_booking?schema=public' pnpm --filter @event-booking/backend exec prisma db seed
+```
+
+The checked-in template leaves both admin credential values blank. Set an
+operator-controlled email and a unique password in your ignored
+`backend/.env` before explicitly running the seed. It creates that account as
+an ADMIN or, when deliberately rerun, synchronizes (resets) the password for
+that same existing ADMIN. It refuses to promote an existing attendee with the
+same email. Keep the actual password in `.env` only; do not paste it into
+README, source, or screenshots, and never run this local provisioning command
+against production. Public registration always creates an attendee and cannot
+access the admin portal.
+
+### Stop local services
+
+Stop the app terminals with `Ctrl+C`. Stop the database container when you no
+longer need it:
+
+```bash
+# Docker Compose
+docker compose down
+```
+
+```bash
+# Podman
+podman stop incubyte-postgres
+```
+
+These commands preserve the named database volume. To remove local data as
+well, use `docker compose down --volumes` or `podman volume rm
+incubyte_postgres_data` only when you intend to delete that data.
+
+### Troubleshooting
+
+```bash
+# Confirm database container state
+docker compose ps
+# Or, when using Podman:
+podman ps -a
+
+# Check API liveness and database/schema readiness
+curl -i http://localhost:3000/api/health
+curl -i http://localhost:3000/api/health/ready
+
+# Check that the public event endpoint is responding
+curl -i http://localhost:3000/api/events
+```
+
+If the backend reports `EADDRINUSE`, another process already owns the API
+port; stop that process before restarting. If readiness reports a missing
+schema, stop the old direct Nest watcher and start the backend with
+`pnpm --filter @event-booking/backend dev` so the guarded migration runs.
+Never fix a local error by pointing development at a production database.
+See [environment configuration notes](docs/development/environment-configuration.md)
+for the database, migration, and secret boundaries.
 
 ### Quality checks
+
+The PostgreSQL integration suite uses a separate disposable database on
+loopback port `55432`; it must never point to a developer or production
+database. With Docker Compose available, start that isolated service and create
+its ignored connection file before running the integration suite:
+
+```bash
+docker compose -f docker-compose.test.yml up -d --wait postgres-test
+cp backend/test.env.example backend/.env.test
+pnpm --filter @event-booking/backend test:postgres
+```
+
+When finished, remove only the disposable test service and its test volume:
+
+```bash
+docker compose -f docker-compose.test.yml down --volumes
+```
+
+Then run the workspace checks:
 
 ```bash
 pnpm test
 pnpm test:e2e
+pnpm --filter @event-booking/backend test:postgres
 pnpm lint
 pnpm typecheck
 pnpm build
 ```
 
-These are foundation checks, not the final assessment test report. The API HTTP-level test and basic frontend rendering test are in place; business behavior and PostgreSQL integration coverage will be added test-first.
+**Latest local verification (2026-12-12):** `pnpm install --frozen-lockfile`
+passed. `pnpm test` passed (backend unit
+78/78; frontend 102/102), `pnpm test:e2e` passed (74/74), and
+`pnpm --filter @event-booking/backend test:postgres` passed (28/28). `pnpm
+lint`, `pnpm typecheck`, `pnpm build`, and `pnpm audit --audit-level low`
+passed; the audit reported no known vulnerabilities. The lockfile pins patched
+`effect@3.22.1` and `minimatch@11.0.10` through narrow workspace overrides.
+No current GitHub Actions result, full browser-to-API-to-database journey,
+production smoke test, or final assessment test report is available. These
+results are a status snapshot, **not** the final assessment test report.
+
+## Deployment status: Vercel work is planned, not ready
+
+Per the user's sequence, return to the Vercel phase after the current code,
+documentation, and GitHub branch verification are complete. No deployment
+configuration or public resource has been created in this phase.
+
+Vercel documents separate project roots for monorepos and a NestJS deployment
+as a function ([monorepos](https://vercel.com/docs/monorepos),
+[NestJS on Vercel](https://vercel.com/kb/guide/ship-a-nestjs-app-on-vercel)).
+This repository has no Vercel project configuration yet. The browser currently
+calls relative `/api/...` paths and the Vite proxy exists only for local
+development. A Vercel frontend project and a separately hosted API function
+therefore need an explicit production `/api` rewrite or a reviewed configurable
+API origin before browser-to-API traffic can work.
+
+Before any public deployment, resolve and verify all of the following:
+
+- The pushed `feature/phase-6-ci` branch passed GitHub Actions run
+  `48992705590`; rerun CI after any deployment-related change. This does not
+  verify deployment, live browser flows, or production operations.
+- Add and verify a Vercel-compatible NestJS API entry point plus a production
+  `/api` route from the SPA project to the API, or an explicitly configurable
+  API origin. Local Vite proxy behavior does not provide production routing.
+- Recheck the committed workspace overrides and lockfile on the Prisma/Nest
+  CLI toolchain upgrades; the current audit is clean, but upstream package
+  releases may supersede the overrides.
+- Choose a managed PostgreSQL provider and data region for the intended users.
+  Configure separate least-privilege migration and runtime roles, backups, and
+  a tested restore procedure. Do not use the local Compose database in Vercel.
+- Configure deployment secrets (`DATABASE_URL`, `JWT_SECRET`, exact
+  `WEB_ORIGIN`, and reviewed rate-limit values) in the hosting secret manager;
+  never put them in source, browser-visible `VITE_*` variables, or logs.
+- Configure trusted proxy behavior and shared rate-limit storage. The current
+  in-memory limiter is process-local and cannot enforce the configured limit
+  across serverless instances.
+- Rehearse a controlled `prisma migrate deploy`, then verify readiness,
+  liveness, registration/login, event discovery, booking, cancellation,
+  admin authorization, redacted logs, and rollback against the actual hosted
+  services before promoting a public production deployment.
+
+No deployment URL or live application is claimed. Vercel can host the web/API
+compute, but PostgreSQL remains an external managed service, and this
+repository's current release gates are not green.
 
 ## Engineering approach
 
@@ -136,13 +374,50 @@ These are foundation checks, not the final assessment test report. The API HTTP-
 - [Beginner-first learning path](docs/learning/00-learning-path.md)
 - [Separate application boundaries lesson](docs/learning/01-application-boundaries.md)
 - [OOP and SOLID from first principles](docs/learning/02-oop-and-solid.md)
+- [Atomic ticket booking and price snapshots](docs/learning/04-atomic-ticket-booking.md)
+- [SPA routing and in-memory sessions](docs/learning/05-spa-routing-and-memory-sessions.md)
+- [Attendee and administrator journeys](docs/learning/06-attendee-and-admin-journeys.md)
 
 Each feature walkthrough will explain the problem, why the implementation approach was chosen over alternatives, relevant concepts and trade-offs, verification, and interview talking points. See the roadmap's guided learning format.
 
-## AI usage and assessment evidence
+## My AI Usage
 
-The assessment requires a **“My AI Usage”** section describing tools used, how they were used, and a reflection, as well as complete unedited AI conversation exports in `prompts/`. These are submission deliverables, not something to fabricate: maintain accurate records for every tool/session used, export or save the original conversations in the required format, and complete the reflection based on actual use before submission. Each AI-assisted commit must carry the required co-author trailer; see the assessment PDF for the exact submission requirements.
+**Recorded in this README update:** OpenAI Codex (GPT-6) was used to inspect
+the supplied assessment PDF and repository documentation, compare the
+requirements with current test results, review backend/frontend changes, and
+draft setup and deployment-readiness notes. This work included five read-only
+Codex review-agent sessions for deployment, assessment/docs, backend, and
+frontend checks. The repository owner remains responsible for reviewing the
+changes, understanding the implementation, and verifying every claim before
+submission.
 
-## Delivery artifacts
+**Owner's reflection:** Complete this paragraph from your own experience
+before submission. Describe what AI assistance changed in your workflow, what
+you reviewed or corrected, and what you learned. This reflection is deliberately
+not written on your behalf.
 
-Screenshots, a test report, final local setup instructions, and the public repository link or Git bundle will be added when those deliverables exist and have been verified.
+The assessment also requires an original, unedited export of every AI session
+used for this project under the root `prompts/` directory. No `prompts/`
+directory or complete set of exports is present in this checkout at the time of
+this audit. Export the original conversations from each tool; do not recreate
+or summarize missing history. For every AI-assisted commit, use the truthful
+tool identity in the required co-author trailer.
+
+## Assessment delivery artifacts
+
+- **Screenshots:** no final application screenshots are included yet. Capture
+  real screens only after the relevant UI is verified; do not use mockups as
+  evidence.
+- **Test report:** not delivered. The latest exact command results are recorded
+  above and in [current status](docs/development/current-status.md); produce a
+  final report only after the release checks pass.
+- **Repository link:** the configured GitHub remote exists, but public
+  visibility and an assessment-ready `main` branch have not been verified.
+- **Deployment:** no Vercel project or live URL exists yet; see the blockers
+  above and [P7-01](docs/development/implementation-plan.md).
+- **Local setup:** instructions are in [Run it on a new computer](#run-it-on-a-new-computer).
+
+The assessment's complete requirements and delivery rules are mapped in
+[assessment traceability](docs/requirements/assessment-traceability.md). The
+fresh-repository/first-commit timing criterion still needs verification against
+the actual assessment receipt date and genuine Git history.

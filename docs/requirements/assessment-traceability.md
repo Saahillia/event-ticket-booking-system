@@ -39,14 +39,14 @@ Every event needs a unique identifier and event code, name, venue, category,
 date/time, ticket price, and available-ticket inventory. Event codes must be
 unique even when an event is updated.
 
-### Access-control ambiguity to resolve
+### Access-control ambiguity — resolved by ADR-002
 
 The assessment groups the event routes under a “Protected” heading, but does
-not separately spell out access for event listing/search. The product proposal
-currently allows visitors to browse events and requires authentication for
-booking and personal bookings. Resolve and record this decision before
-implementing event read routes; do not silently treat the heading as either
-proof that all reads are private or permission to expose every route.
+not separately spell out access for event listing/search. ADR-002 resolves
+this ambiguity: `GET /api/events` and `GET /api/events/search` are public;
+mutating event routes require authentication and the administrator role.
+Booking and personal-booking routes remain authenticated. This decision does
+not authorize access to private user or booking data.
 
 ## Business rules and acceptance checks
 
@@ -91,10 +91,26 @@ with:
 
 ## Engineering and quality requirements
 
-- Use TDD and demonstrate a meaningful Red-Green-Refactor development process,
-  particularly for backend behavior.
+- Use test-first TDD and demonstrate a meaningful Red-Green-Refactor process,
+  particularly for backend behavior. For each behavior slice, preserve
+  evidence that a focused test first failed on the expected behavior, then
+  passed after implementation, and remained passing after refactoring. Setup
+  failures do not count as Red. A later green suite or a written plan alone
+  does not prove the sequence.
+- Make the test-first sequence inspectable in genuine commit history: when
+  commits are authorized, keep the test-only Red and implementation Green steps
+  as separate descriptive commits on the same phase branch, followed by a
+  refactor commit when meaningful. Push only after the branch is green and
+  verified. Never rewrite or fabricate history to imply TDD that did not occur.
+- Choose meaningful unit, HTTP, PostgreSQL integration, and UI tests at the
+  boundary that proves each claim. Database transaction, constraint, and
+  concurrency claims require PostgreSQL-backed tests. Report coverage only
+  when a coverage command actually ran; test counts are not coverage.
 - Keep code readable, cohesive, maintainable, and documented; apply SOLID and
   other design practices where they improve the design.
+- Use clear names, useful comments where they explain non-obvious decisions,
+  cohesive responsibilities, and practical abstractions. Do not add layers
+  solely to claim SOLID compliance.
 - Use Git with frequent, descriptive commits to narrate real progress.
 - For every AI-assisted commit, add the AI tool as co-author. The PDF's format
   is two blank lines followed by a trailer such as
@@ -169,6 +185,10 @@ needs instead of invented here.
   the work they supported, and the learner's own reflection. Keep it honest
   about review, understanding, and limitations; do not pre-fill a future
   reflection as though it were the learner's completed account.
+- Keep the README section titled exactly **My AI Usage** and complete it from
+  the learner's actual use before submission. Be prepared to explain that use
+  and the implementation in an interview; never script a personal reflection
+  or understanding the learner has not supplied.
 
 Assessment integrity is mandatory: create a fresh repository for this kata,
 with its first commit dated after receipt of the assessment; do not reuse an

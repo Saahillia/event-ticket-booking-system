@@ -46,6 +46,26 @@ Each principle will be shown in a small booking-system example, along with a del
 
 See [Lesson 2: OOP and SOLID from first principles](02-oop-and-solid.md).
 
+Continue with [Lesson 3: administrator event management](03-admin-event-management.md)
+to follow the verified P3-01 API, validation, authorization, persistence, and
+testing boundaries.
+
+For the P5-01 browser boundary, read
+[Lesson 5: SPA routing and in-memory sessions](05-spa-routing-and-memory-sessions.md)
+before extending the route tree or token lifecycle.
+
+For attendee booking/history and administrator event journeys, read
+[Lesson 6: attendee and administrator journeys](06-attendee-and-admin-journeys.md)
+for the API flow, runtime response checks, authorization boundaries, and
+transaction-verification limits.
+
+For backend browser boundaries, see
+[Lesson 7: API security headers and exact-origin CORS](07-api-security-headers-and-cors.md)
+before changing security headers or allowed frontend origins.
+
+For server-side error redaction, request IDs, and request receipt deadlines,
+see [Lesson 8: safe errors, request IDs, and HTTP timeouts](08-safe-errors-request-ids-and-timeouts.md).
+
 ### D. Connect design to implementation
 
 1. Layered architecture and dependency direction.

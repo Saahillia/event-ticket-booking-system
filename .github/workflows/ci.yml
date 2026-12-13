@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality and PostgreSQL integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: event_booking_test
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: event_booking_test
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U event_booking_test -d event_booking_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://event_booking_test:ci-only-password@127.0.0.1:55432/event_booking_test?schema=public
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+
+      - name: Activate the repository pnpm version
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.24.0 --activate
+
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm --filter @event-booking/backend prisma:generate
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Type-check
+        run: pnpm typecheck
+
+      - name: Build
+        run: pnpm build
+
+      - name: Unit and frontend tests
+        run: pnpm test
+
+      - name: HTTP API tests
+        run: pnpm test:e2e
+
+      - name: Create isolated PostgreSQL test config
+        run: cp backend/test.env.example backend/.env.test
+
+      - name: Apply migrations and run PostgreSQL integration tests
+        run: pnpm --filter @event-booking/backend test:postgres
+
+      - name: Audit locked dependencies
+        run: pnpm audit --audit-level high

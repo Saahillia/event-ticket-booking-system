@@ -61,9 +61,10 @@ Administrative authorization is a server-side role check. A public registration 
 
 - **No payment processing in the first release.** Bookings are reservations; payment, refunds, and checkout integrations are out of scope unless later requested.
 - **No assigned seats.** Inventory is a count of available tickets.
-- **Admin bootstrap must be controlled.** Do not expose admin self-registration; the initial admin provisioning mechanism will be documented before seed/setup work.
-- **Preserve booking history.** Event removal must not orphan historical bookings. The API can retain the assessment's delete operation while representing removal as an archived/unlisted event when bookings reference it; the final persistence behavior will be documented with the event LLD and tested.
-- **Time is stored and compared consistently.** Persist instants in UTC and display in the user's locale. Product timezone and event-entry timezone UX will be made explicit during event-form implementation.
+- **Admin bootstrap must be controlled.** Public registration cannot grant an admin role. ADR-002 selects a controlled seed requiring explicit credentials from secure environment variables; never commit defaults or credentials.
+- **Preserve booking history.** ADR-002 selects soft archival for event removal, retaining the event row and historical booking references. The behavior is implemented and PostgreSQL-tested in P3-01.
+- **Time is stored and compared consistently.** Persist instants in UTC. By the owner's 2026-12-12 update, admin date/time entry, public event display, booking history, and event-search calendar boundaries use `Asia/Kolkata`/IST and convert to explicit UTC instants at the frontend API boundary. No venue timezone is stored. See ADR-002 for the rationale and trade-off.
+- **Indian UI presentation.** Use `en-IN`, 24-hour `Asia/Kolkata` event times, IST labels, and INR with the rupee symbol across the product. The browser/device timezone must not change event date/time meaning or display.
 
 ## Acceptance criteria for the first release
 
@@ -82,8 +83,19 @@ Payment capture/refunds, seat maps, waitlists, email/SMS delivery, third-party e
 
 ## Open decisions to resolve during implementation
 
-- Exact event categories and whether administrators can configure them.
-- Event-code format and normalization/case-sensitivity policy.
-- Event removal API response semantics when active or historical bookings exist.
-- Token lifetime and whether refresh-token rotation is needed for the deployment context.
-- Whether public event listing should paginate from the first implementation milestone (recommended: yes).
+- Whether a future admin journey needs an all-events/history list beyond the
+  public upcoming list; P3-01 intentionally adds no admin-only list endpoint.
+- Production logout/revocation, signing-key rotation, and refresh-token policy.
+
+The owner selected bounded page/limit pagination (`page=1`, `limit=20`,
+maximum page 10,000 and limit 50) for booking history, ordered newest first
+with a stable ID tie-breaker and an explicit `{data,meta}` response. Missing
+and non-owned cancellation IDs return the same generic `404` to avoid exposing
+booking existence. The selection and rationale are recorded in the P4-02 card
+and API LLD; backend implementation is in the separate Phase 4 worktree.
+
+Event categories, code normalization, INR/decimal precision, public read access,
+archival, P3-01 time entry, P3-02 search semantics, public read limits, and
+Indian UI presentation are recorded in
+[ADR-002](../decisions/ADR-002-product-and-domain-decisions.md). Do not reopen
+those decisions without documenting the requirement and consequences.

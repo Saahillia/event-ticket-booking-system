@@ -1,103 +1,133 @@
 # Security and implementation readiness audit
 
-**Reviewed:** 2026-12-11
-**Method:** Static inspection of repository docs, manifests, source, tests, and
-configuration. No tests, builds, runtime probes, dependency vulnerability
-scans, database operations, or penetration tests were run.
-**Scope:** Current starter checkout, not a claim about any future deployment.
+**Reviewed:** 2026-12-13
+**Method:** Static inspection plus Phase 2, P3-01, P3-02, P4-01/P4-02, P5,
+and current P6 local unit/UI (backend 78, frontend 102), HTTP (74), lint,
+typecheck, build, clean low-threshold dependency audit, and PostgreSQL integration (28) runs
+recorded in the [implementation plan](../development/implementation-plan.md).
+No penetration test, production operation, or complete browser user journey
+was performed. GitHub Actions run `48992705590` passed the configured workflow.
+**Scope:** P5 is committed on `feature/phase-5-frontend`; P6 work is in the
+`feature/phase-6-ci` worktree and includes the CI workflow draft. It contains
+P1 auth/persistence, P3 event mutation/discovery, P4 booking/history/
+cancellation APIs, P5 SPA routes, and P6 security/admin-history work. Latest
+local unit/UI, HTTP, PostgreSQL, lint, typecheck, build, and dependency audit
+checks pass. The original P1 worktree remains preserved separately.
 
 ## Result
 
-The application is **not ready to expose as a usable booking service**. It is
-a small foundation: a NestJS health route, baseline request validation
-configuration, one configured CORS origin, a static React screen, and starter
-tests. Product functionality and nearly all security controls are still
-planned. No authentication or booking route currently exists to protect.
+The application is **not ready for public production exposure**. P4 booking,
+history, and cancellation endpoints are present; latest HTTP and guarded
+PostgreSQL suites pass, and P5 routes the journeys through bearer-token API
+clients. A complete live browser-to-API journey was not run. The in-memory
+limiter is single-process only, and deployment routing/secrets/roles, shared
+rate limiting, backups, monitoring, and recovery controls remain open.
 
 Use this audit with the [security baseline](security-baseline.md),
 [requirements traceability](../requirements/assessment-traceability.md), and
-[project audit](../development/project-audit.md). Update statuses only when
+[project audit](../development/project-audit.md). The companion
+[OWASP evidence map](owasp-security-mapping.md) records ASVS/Top 10 alignment
+and gaps without asserting conformance. Update statuses only when
 implementation and appropriate verification exist.
 
 ## Control status
 
-| Area | Evidence in this checkout | Status / next work |
-|---|---|---|
-| Authentication endpoints | No auth controller/module/routes; only health controller found. | **Absent.** Implement registration/login after choosing response and session/token behavior. |
-| JWT/token verification | ADR describes signed JWT bearer tokens as planned; no JWT/auth dependency or code in backend manifest/source. | **Planned only.** Define issuer, audience, expiry, signing-key configuration/rotation, token purpose, and invalid-token responses. Do not trust frontend roles. |
-| Password storage | No user persistence, password hasher, or Argon2 dependency/code. | **Absent.** Use Argon2id with reviewed parameters; never store/log plaintext; add generic login failure behavior. |
-| Authorization | No guards, role decorators, account roles, ownership checks, or protected business routes. | **Absent.** Add server-side admin checks and booking-owner checks at use-case boundaries; test direct API calls. |
-| Registration privilege safety | No registration DTO or user model exists. | **Not implemented.** Public input must not choose role; admin bootstrap requires a controlled operational path. |
-| Token storage and CSRF | No frontend API/session code or auth cookies. | **Decision required before auth UI.** Choose in-memory bearer access token (short session, no persistent browser token) or HttpOnly Secure SameSite cookie plus CSRF protection. Do not put long-lived tokens in localStorage. |
-| Rate limiting | No throttler package/configuration, middleware, route policy, or 429 tests. | **Absent.** Specify route-specific policies for registration/login and other public/expensive routes. A process-local store is only suitable for a single instance; production replicas need shared storage. |
-| Runtime request validation | `main.ts` sets a global Nest `ValidationPipe` with `whitelist`, `forbidNonWhitelisted`, and `transform`. No feature DTOs exist. | **Foundation only.** Add DTO constraints, path/query validation, bounded lengths/ranges/body sizes, and tests. Global pipe configuration by itself does not validate a feature contract. |
-| CORS | `main.ts` allows the configured `WEB_ORIGIN` or localhost default; no credentials option is enabled. | **Basic local allowlist only.** Validate production config and exact permitted origins/methods/headers. CORS is not authorization. Revisit if cookie auth is selected. |
-| Security headers / CSP | No Helmet/security-header setup found. | **Absent.** Add and test a production-appropriate policy when HTTP app/security configuration is implemented. Avoid unsafe inline-script allowances. |
-| HTTPS / proxy configuration | No deployment config or HTTPS enforcement found; no `trust proxy` configuration. | **Not established.** Require TLS at deployed edge and configure trusted proxy handling only for known infrastructure. Proxy trust matters for client IP and rate-limit keys. |
-| SQL injection / ORM access | Prisma and PostgreSQL packages are dependencies, but no Prisma schema/client usage or SQL statements exist in app source. | **No data path to assess yet.** Use typed parameterized Prisma operations; review any raw SQL and concurrency-critical operations explicitly. |
-| Database invariants | No Prisma schema, migrations, or persistence module found. | **Absent.** Add unique event code, foreign keys, valid status/count constraints, nonnegative inventory, and money precision at database layer. |
-| Booking atomicity / oversell | No booking routes or persistence operations. | **Absent.** Use a transaction and atomic conditional inventory operation; prove concurrent behavior with PostgreSQL integration tests. |
-| Safe response data | No product API response DTOs exist. | **Not assessable yet.** Explicitly select response fields; never serialize password hashes, secrets, internal fields, or another user's bookings. |
-| Error handling | Only health response exists; no filters or product errors. | **Not assessable yet.** Return safe validation/conflict/auth errors; keep stack traces, SQL, tokens, and config details out of client responses. |
-| Logging / request IDs | No structured logger, redaction policy, or correlation ID implementation found. | **Absent.** Add request IDs and safe structured logs before product traffic; redact authorization headers, passwords, secrets, and unnecessary personal data. |
-| Health and readiness | `/api/health` reports process status; it does not check PostgreSQL. | **Liveness-style route only.** Add a separate readiness check when persistence is wired; do not reveal connection details. |
-| Secrets and local config | `.env` patterns are ignored; placeholder templates exist. Compose has local fallback credentials and maps PostgreSQL port 5432. | **Local-only scaffolding.** Never reuse defaults in deployment. Add production secret manager and network controls. Do not output local `.env` contents during audits. |
-| Frontend XSS/session safety | Static React placeholder; no API client or untrusted dynamic content. | **Not assessable yet.** Preserve React escaping, avoid `dangerouslySetInnerHTML`, and decide token storage before session implementation. |
-| CSRF / CORS consistency | No cookie authentication or state-changing route exists. | **Not applicable yet.** Required if cookie auth is selected; configure CORS credentials and CSRF protection together. Bearer tokens need a separate XSS/threat review. |
-| Abuse limits beyond login | No search/API routes or request bounds exist. | **Absent.** Bound request body size, search filters, pagination, and expensive work; define abuse policies per route. |
-| Audit trail for admin actions | No admin functionality/logging. | **Not implemented.** Decide a minimal, privacy-safe record for event/inventory admin changes if operational accountability needs it; do not log credentials or excess personal data. |
-| Data retention/privacy | No user data store or retention policy. Product model anticipates email and booking records. | **Decision needed before production.** Document purpose, access, retention/deletion, and how historical bookings are preserved. |
-| CI/dependency/secret scanning | No workflow files under `.github/workflows`; lockfile exists. | **Absent.** Add CI checks and dependency/secret scanning before public submission/release; static audit did not run a package advisory scan. |
-| Tests | Backend tests exercise only health; frontend test checks placeholder rendering. No auth/security/integration/e2e journey tests. | **Starter coverage only.** Add negative authorization/input cases, PostgreSQL constraints/transaction tests, limiter behavior, and user journeys with real boundaries. |
-| Backups/migrations/operations | No migrations/deployment/runbook or restore evidence. | **Absent.** Controlled migrations, least-privilege roles, backup/restore drill, incident/rotation process, graceful shutdown, and DB timeouts are pre-launch work. |
+| Area                          | Evidence in this checkout                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Status / next work                                                                                                                                                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentication endpoints      | `AuthController` exposes registration/login; DTOs reject unknown fields. Unit, mocked HTTP, and four real PostgreSQL auth tests cover persistence, hash verification, safe response shape, and duplicates.                                                                                                                                                                                                                                                                                              | **Implemented and verified at unit, HTTP, UI, and PostgreSQL boundaries.** Booking ownership authorization remains unimplemented.                                                                                                             |
+| JWT/token verification        | HS256; one-hour expiry; fixed issuer/audience; validated 32-byte-minimum `JWT_SECRET`; guard tests reject expired, tampered, wrong-audience, and malformed-claim tokens. Protected event mutation HTTP tests exercise valid admin and invalid-role access.                                                                                                                                                                                                                                              | **Implemented and tested at unit and protected HTTP boundaries.** Key rotation/revocation and booking ownership remain production/product work.                                                                                               |
+| Password storage              | Argon2id uses OWASP minimum settings (`m=19456 KiB`, `t=2`, `p=1`); unit test verifies hash/verify behavior. Login uses a dummy hash verification for unknown emails.                                                                                                                                                                                                                                                                                                                                   | **Implemented and unit verified.** No production load/capacity test; auth rate limiting is configured separately.                                                                                                                             |
+| Authorization                 | JWT and role guards protect backend mutation/booking routes. P5 UI gates booking history to attendees and admin management to admins, but UI checks are not security boundaries. P4-02 history/cancel backend uses the verified subject and owner-filtered lookup in this checkout. P6-04 archived-event reads use the admin role guard.                                                                                                                                                                | **History ownership/cancellation and archived-event role checks pass at HTTP boundaries. PostgreSQL booking/cancellation integration passed; the role guard remains the actual authority.**                                                   |
+| Registration privilege safety | Registration DTO rejects an extra `role` field; `UsersService.createAttendee` always assigns `ATTENDEE`; admin seed requires explicit credentials with no defaults.                                                                                                                                                                                                                                                                                                                                     | **Implemented and mocked HTTP tested.** Admin seed was not run; its operational flow remains unverified.                                                                                                                                      |
+| Token storage and CSRF        | ADR-002 selects an in-memory bearer token and no refresh token. P5-01 keeps the token/user in React context, clears on sign-out and token expiry, and loses state on reload.                                                                                                                                                                                                                                                                                                                            | **Implemented and frontend-tested in P5-01; work item remains Implemented—unverified for assessment TDD chronology.** No cookies are used, so cookie CSRF controls are not applicable; active same-origin XSS remains a bearer-token risk.    |
+| Rate limiting                 | `@nestjs/throttler` applies configured auth limits, 30-per-15-minute event-mutation limits, 60-per-15-minute public-read limits, and a separate 10-per-15-minute booking-write limit, keyed by direct peer IP and route. Booking tests verify `429` and `Retry-After`.                                                                                                                                                                                                                                  | **Implemented and HTTP verified for P4-01.** Built-in storage is single-process only; shared storage and trusted proxy configuration remain required before production replicas.                                                              |
+| Runtime request validation    | Global `ValidationPipe` rejects unknown fields; auth, event, and booking DTOs enforce allowlists and bounds. Booking validates event UUID and positive bounded integer ticket count; JSON parser enforces 100 KiB.                                                                                                                                                                                                                                                                                      | **Implemented and HTTP verified for P4-01.** UI checks improve usability but are not relied on as the security boundary.                                                                                                                      |
+| CORS                          | `security-config.ts` validates one exact HTTP(S) `WEB_ORIGIN`; callback grants only an exact matching request origin, allows Authorization/Content-Type, exposes Retry-After and X-Request-Id, and disables cookie credentials. HTTP tests cover allowed and unrelated origins plus preflight request IDs.                                                                                                                                                                                              | **Implemented and focused-HTTP verified.** CORS is not authorization. Production frontend origin, TLS, and trusted proxy setup remain open; revisit if cookie auth is selected.                                                               |
+| Security headers / CSP        | Helmet 9.0.0 applies `default-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`, `form-action 'none'`, `object-src 'none'`, `nosniff`, deny framing, and no-referrer on API responses; focused HTTP tests assert the behavior.                                                                                                                                                                                                                                                                   | **Implemented and focused-HTTP verified for API responses.** HSTS is disabled in local API middleware until TLS termination is selected. This does not set CSP on the separate SPA host or establish production HTTPS.                        |
+| HTTPS / proxy configuration   | No deployment config or HTTPS enforcement found; the API explicitly disables Express `trust proxy`.                                                                                                                                                                                                                                                                                                                                                                                                     | **Not established for deployment.** Require TLS at the edge; configure trust only for known proxies before using forwarded client IPs. Current limiter intentionally keys on the direct peer IP.                                              |
+| SQL injection / ORM access    | Auth, event, and P4-01 booking operations use Prisma typed queries; the booking conditional update uses generated parameters and adds no raw SQL.                                                                                                                                                                                                                                                                                                                                                       | **Parameterized ORM boundary implemented.** Review any future raw SQL and concurrency-critical operations explicitly.                                                                                                                         |
+| Database invariants           | P1 schema/migration define foreign keys and CHECK constraints. P4 booking/cancellation use conditional transitions and transactions. PostgreSQL tests verify snapshots, oversell prevention, restoration, and archived-event history queries.                                                                                                                                                                                                                                                           | **Latest guarded PostgreSQL suite passed 28 tests.** This does not replace production-load or restore testing.                                                                                                                                |
+| Booking atomicity / oversell  | `BookingsService` conditionally decrements inventory and inserts the booking in one interactive Prisma transaction. Cancellation applies a one-time state transition and restores inventory atomically.                                                                                                                                                                                                                                                                                                 | **Booking and cancellation transaction tests passed against PostgreSQL.** Production concurrency/load behavior is not established by this test suite.                                                                                         |
+| Safe response data            | Booking receipts and history use explicit DTOs; history uses a generic not-found response for missing/non-owned IDs. Archived events return an explicit event summary plus `archivedAt`, without internal archive flags or booking-owner data.                                                                                                                                                                                                                                                          | **HTTP and PostgreSQL response-boundary tests passed; frontend clients runtime-check and copy allowlisted fields.**                                                                                                                           |
+| Error handling                | Invalid booking input, started/archived events, insufficient inventory, missing/non-owned booking IDs, and missing archived timestamps receive explicit safe errors.                                                                                                                                                                                                                                                                                                                                    | **Current focused HTTP tests pass.** Production incident/telemetry behavior has not been exercised.                                                                                                                                           |
+| Logging / request IDs         | `requestContextMiddleware` assigns a UUID before body parsing/CORS, ignores caller-supplied IDs, and returns `X-Request-Id`. `SafeExceptionFilter` logs request ID/method/query-free path/status and fixed error categories with only explicitly allowlisted connection codes for 5xx; responses remain generic. Focused HTTP tests cover body/query/authorization/message/host markers, arbitrary strings and unreviewed Prisma-shaped `P9999` codes, client 4xx preservation, and CORS preflight IDs. | **Implemented and focused HTTP verified for the current Nest boundary.** Other framework/adapter failures before middleware and operational log shipping/retention are not proven; no production traffic or centralized logger was exercised. |
+| HTTP request receipt timeouts | `configureHttpServerTimeouts` sets the actual Node server `headersTimeout` to 10 seconds and `requestTimeout` to 30 seconds before listen; focused HTTP test checks configured values.                                                                                                                                                                                                                                                                                                                  | **Implemented and configuration verified.** These bound header/full-request receipt only; handler, Prisma, database statement, and connection timeouts remain separate/open. Legitimate very slow clients may receive 408.                    |
+| Health and readiness          | `/api/health` reports process status and `/api/health/ready` executes `SELECT 1` through the Prisma provider. Mocked HTTP and PostgreSQL readiness success/failure tests pass on this branch. A temporary local probe returned a generic 500 from `GET /api/events`; a later separate Prisma connection failed with `EAI_AGAIN`, so the API process's exact exception was not captured.                                                                                                                 | **Implemented at the connection-check boundary; runtime/schema readiness is not proven.** The observed failure could be transient database DNS/connectivity; do not infer a schema defect or production cause from the separate probe.        |
+| Secrets and local config      | `.env` patterns are ignored; placeholder templates exist. Compose has local fallback credentials and maps PostgreSQL port 5432.                                                                                                                                                                                                                                                                                                                                                                         | **Local-only scaffolding.** Never reuse defaults in deployment. Add production secret manager and network controls. Do not output local `.env` contents during audits.                                                                        |
+| Frontend XSS/session safety   | P5 auth/history clients validate response fields; history maps to a fresh DTO allowlist. Session stays in memory; API tokens are request headers, never URLs/storage/logs. React renders server strings as text. P6 adds a restrictive CSP to API responses, not the separately hosted SPA HTML.                                                                                                                                                                                                        | **P5 UI/API-client tests pass.** Active same-origin XSS remains a risk; frontend-host CSP and deployment headers remain open.                                                                                                                 |
+| CSRF / CORS consistency       | Auth uses bearer tokens; P5-01 does not introduce cookies or send credentials. The dev frontend uses same-origin `/api` paths through the Vite proxy.                                                                                                                                                                                                                                                                                                                                                   | **Cookie CSRF is not applicable to the selected design.** Production origin/CORS/TLS settings remain unverified; reassess if cookie auth is introduced.                                                                                       |
+| Abuse limits beyond login     | Event mutation and public discovery routes have configurable per-route IP throttling; P4-01 booking writes have an independent configurable 10-per-15-minute limit. JSON bodies are capped at 100 KiB.                                                                                                                                                                                                                                                                                                  | **HTTP verified for the local P4-01 booking limit.** Shared storage and trusted proxy configuration remain required before replicas.                                                                                                          |
+| Audit trail for admin actions | Admin event mutations exist and HTTP error records now include generated request IDs, method, query-free path, and status. No business audit log records who changed event/inventory state.                                                                                                                                                                                                                                                                                                             | **Business audit trail not implemented.** Decide a minimal, privacy-safe record if operational accountability requires it; never log credentials or excess personal data.                                                                     |
+| Data retention/privacy        | User and booking persistence models exist and auth stores user records, but no retention policy is implemented.                                                                                                                                                                                                                                                                                                                                                                                         | **Decision needed before production.** Document purpose, access, retention/deletion, and how historical bookings are preserved.                                                                                                               |
+| CI/dependency/secret scanning | `.github/workflows/ci.yml` uses SHA-pinned actions, read-only permissions, frozen install, tests, isolated PostgreSQL, and `pnpm audit`. GitHub Actions run `48992705590` passed all configured steps; the locked dependency audit reported no known vulnerabilities. Secret scanning availability/configuration remains unverified.                                                                                                                                                                    | **Configured remote workflow and dependency audit verified. Secret scanning remains unverified; deliberate-failure behavior was not separately exercised.**                                                                                   |
+| Tests                         | Current P6 branch: backend 78 unit tests, frontend 102, HTTP 73, and PostgreSQL 28 pass; lint/typecheck/build and the low-threshold audit pass.                                                                                                                                                                                                                                                                                                                                                         | **Local suites pass; TDD chronology and complete live browser journey remain unverified.** No coverage report, production limiter store, or penetration test was run.                                                                         |
+| Backups/migrations/operations | No migrations/deployment/runbook or restore evidence.                                                                                                                                                                                                                                                                                                                                                                                                                                                   | **Absent.** Controlled migrations, least-privilege roles, backup/restore drill, incident/rotation process, graceful shutdown, and DB timeouts are pre-launch work.                                                                            |
 
 ## Decisions to settle before the affected implementation
 
 These decisions do not all block unrelated foundation work, but each must be
 made before implementing the feature that depends on it:
 
-1. **Auth session:** choose short-lived bearer access token storage or an
-   HttpOnly cookie plus CSRF. Avoid refresh tokens unless a concrete session
-   requirement justifies rotation/revocation complexity.
-2. **JWT contract:** choose claims, issuer/audience, expiry, signing secret or
-   key management, and rotation/revocation behavior. Keep secrets in runtime
-   configuration/host secret manager and validate configuration at startup.
-3. **Rate-limit policy:** assign separate policies to registration, login,
-   public browsing/search, booking, and admin routes. Define how client IP is
-   obtained behind a trusted proxy and choose shared storage before multi-
-   instance deployment. Do not invent values without a stated threat/traffic
-   basis; make settings configurable and test rejection behavior.
-4. **Admin bootstrap:** choose a controlled initial-admin path that cannot be
-   triggered by public registration.
-5. **Read access:** resolve the assessment's “Protected” label ambiguity for
-   event list/search against the product's public-browsing proposal.
-6. **Persistence rules:** specify event-code normalization, money precision,
-   UTC/time-zone entry, delete/archive behavior, and booking transaction
-   strategy in the data LLD.
-7. **Operational deployment:** choose trusted frontend origins, TLS/proxy
+1. **Auth session:** ADR-002 selects a short-lived in-memory bearer access
+   token, no refresh token, and a reload requiring sign-in. P5-01 implements
+   the API/session boundary; logout and local expiry cleanup are tested.
+   Define server-side revocation before production.
+2. **JWT contract:** issuer, audience, HS256, expiry, and startup secret bounds
+   are recorded and implemented. Production key storage/rotation/revocation
+   procedures remain open.
+3. **Rate-limit operations:** ADR-002 records configurable registration,
+   login, event mutation, public event-read, and P4-01 booking-write limits.
+   Local IP-based behavior is tested; define trusted proxy handling and
+   choose/test shared storage before multi-instance deployment.
+4. **Admin bootstrap:** the controlled explicit-environment seed is selected
+   and implemented. It has not been run; production credentials and operators
+   must be managed outside source control.
+5. **Read access:** ADR-002 resolves the assessment's “Protected” label
+   ambiguity by making event list/search public and mutations protected.
+6. **Persistence rules:** ADR-002 and the domain LLD record event-code
+   normalization, money precision, UTC storage, archive behavior, and booking
+   transaction rules. P3-01 implements its admin-time entry contract; P3-02
+   defines and implements bounded search semantics; the owner-reviewed filter
+   disclosure is implemented and P3-02 is verified.
+7. **P4-02 API/privacy:** the owner selected bounded newest-first history and
+   a generic `404` for missing/non-owned booking IDs. Backend PostgreSQL
+   verification remains pending on the isolated test server.
+8. **Operational deployment:** choose trusted frontend origins, TLS/proxy
    setup, shared limiter store, runtime/migration DB roles, readiness, backups,
    and deployment secret handling before exposing a production service.
 
 ## Recommended implementation order
 
-1. Record the product decisions above that affect the first vertical slice.
-2. Establish PostgreSQL/Prisma configuration, schema migration workflow, and
-   a database integration-test boundary; do not claim data safety based on
-   mocks.
-3. Implement authentication with registration validation, Argon2id hashing,
-   generic login failures, JWT verification, safe responses, and server-side
-   authorization. Add negative tests before routes are exposed.
-4. Add the chosen route-specific rate limits and verify 429/Retry-After
-   behavior. Use shared backing storage before running multiple API instances.
-5. Implement events and booking workflows with database constraints and
-   transaction tests; keep frontend checks as usability only.
-6. Add security headers, safe logging, readiness, CI scanning, and deployment
-   runbooks as the app approaches public or production use.
+1. Keep the recorded product decisions and branch-specific verification
+   boundaries current.
+2. Keep the P1 original worktree preserved; P1 persistence and P2 auth
+   verification are carried forward on the verified P3 base; P4-01 is local
+   on `feature/phase-4-bookings`.
+3. Keep P4-02 and P6-04 implementation/evidence synchronized on the current
+   Phase 6 worktree; rerun PostgreSQL tests after persistence changes.
+4. Keep dependency overrides and lockfile reviewed on toolchain updates;
+   establish shared rate limits and trusted proxy policy, and complete
+   deployment runbooks before public use.
 
 ## Verification boundary
 
-This is a static design/code inventory. It does not certify runtime behavior,
+This is a point-in-time code/evidence inventory. It does not certify
 dependency safety, actual environment secrecy, network exposure, or production
-configuration. No tests or scanners were run for this audit. Every control
-should move to “implemented” only after relevant tests/configuration are
-inspectable and the verification result is recorded.
+configuration. Auth, event mutation, booking/cancellation, and archived-event
+query behavior are verified at the boundaries stated above. Shared-store
+behavior, full browser journeys, and production deployment are not verified.
+Every control should move to “implemented” only after relevant
+tests/configuration are inspectable together and the result is recorded.
+
+## Earlier P6 verification snapshot (superseded; 2026-12-12)
+
+On the current Phase 6 worktree, `pnpm test` passed backend 63 and frontend 84
+tests; `pnpm test:e2e` passed 56 after the sandbox blocked localhost binding
+and an approved rerun succeeded. Lint, typecheck, build, targeted formatting,
+and `git diff --check` passed. `pnpm --filter backend test:postgres` reached the
+guarded migration command but returned P1001 because PostgreSQL was not
+listening at `127.0.0.1:55432`; no migration was applied. Docker is unavailable
+because its daemon socket does not exist. The production audit was retried
+with registry access and still reports one high advisory on `effect@3.20.0`.
+No remote GitHub Actions run exists. These results do not change the overall
+not-production-ready conclusion.
