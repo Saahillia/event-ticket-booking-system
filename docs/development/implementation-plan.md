@@ -3607,30 +3607,31 @@ admins` with `404` instead of `401`, proving the documented API route was
   behavioral Red-Green test applies; the supplied hosted build is the observed
   failure evidence. PR #5 merged the fix into `main` as
   `336336e0f8aef006dd329486858ac04163f44787`.
-- **Helmet import build follow-up (2026-12-13):** The next Vercel build on
-  `main` generated Prisma Client, then failed with TS2349 at
+- **Helmet import build follow-up (2026-12-13):** The Vercel build on `main`
+  generated Prisma Client, then failed with TS2349 at
   `backend/src/http/security-config.ts:33`: Helmet's imported value was
-  resolved as a non-callable module namespace. The agreed scope is only that
-  import; preserve all existing CSP, CORS, and middleware options. The
-  solution is an explicit `default` import from Helmet 9, which identifies
-  the callable ESM export without changing HTTP behavior, API contracts, or
-  dependencies. Alternatives such as changing Helmet versions or compiler
-  module settings would widen the change and risk unrelated module behavior.
-  Security boundary review: the middleware still protects API responses and
-  permits only the configured exact SPA origin; the existing HTTP test checks
-  that CSP headers are present. No database, secrets, or migration behavior is
-  involved. Rollback is reverting this one import line. The plan summary was
-  presented before the source edit; this entry records it alongside the
-  verification evidence. Red evidence is the user-provided hosted compiler
-  failure only; local build/typecheck passed before the edit, so no local Red
-  or behavioral TDD sequence is claimed. After the edit,
-  `pnpm --filter @event-booking/backend run build` passed and generated Prisma
-  Client before Nest compilation. The focused command
-  `pnpm --filter @event-booking/backend exec vitest run --config
-  ./vitest.config.e2e.ts test/app.e2e-spec.ts -t 'sets restrictive browser
-  security headers on API responses'` passed (1 selected test). A new hosted
-  deployment is needed to verify Vercel's compiler context; no migration,
-  hosted database connection, or live health check was run.
+  resolved as a non-callable module namespace. An initial explicit-default
+  import in commit `b5a8208` still failed with the same error in the PR Vercel
+  preview. The scope remains the module interop boundary; preserve the CSP,
+  CORS, and middleware options. Helmet 9 provides a callable CommonJS export
+  (`index.cjs` assigns the function to `module.exports`), so the current fix
+  obtains that function using Node's `createRequire` and types it from Helmet's
+  default export. This avoids relying on TypeScript's inconsistent default
+  import interop in the hosted Nest compiler. Changing Helmet versions or
+  compiler module settings would affect more modules and is not needed.
+  Security boundary review: this changes only how the existing middleware
+  factory is loaded; API headers, exact-origin CORS, API/data contracts, and
+  dependencies remain unchanged. The existing HTTP test verifies CSP headers.
+  No database, secrets, or migration behavior is involved. Rollback is
+  reverting this import/loader change. The plan summary was presented before
+  the source edit. Red evidence is the Vercel compiler failure, not a local
+  behavioral Red; local build/typecheck passed before the change. The current
+  implementation passes `pnpm --filter @event-booking/backend run build`,
+  `pnpm build`, and the focused `sets restrictive browser security headers on
+  API responses` test (1 selected test). The first Vercel preview for commit
+  `b5a8208` still failed, and the current `createRequire` change has not yet
+  been deployed to Vercel. No migration, hosted DB connection, or live health
+  check was run.
 - **TDD evidence — frontend API origin:** acceptance criterion is that a
   configured public API origin receives all browser API calls while local
   default requests remain root-relative. Red: with

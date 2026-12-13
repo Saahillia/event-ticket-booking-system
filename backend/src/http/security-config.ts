@@ -1,7 +1,10 @@
+import { createRequire } from 'node:module';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { default as helmet } from 'helmet';
+import type { default as Helmet } from 'helmet';
 
 const DEFAULT_WEB_ORIGIN = 'http://localhost:5173';
+const require = createRequire(import.meta.url);
+const helmet = require('helmet') as typeof Helmet;
 
 export function getAllowedWebOrigin(value = process.env.WEB_ORIGIN): string {
   const origin = value ?? DEFAULT_WEB_ORIGIN;

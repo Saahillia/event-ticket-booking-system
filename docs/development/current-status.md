@@ -14,12 +14,13 @@ Vercel backend build on that commit failed because Prisma Client generation
 did not run before NestJS compilation. PR #5 merged a fix into `main` at
 `336336e0f8aef006dd329486858ac04163f44787`; `backend` build runs
 `prisma generate` before `nest build`. The next clean Vercel build generated
-Prisma Client successfully, then failed with TS2349 on the Helmet default
-import in `backend/src/http/security-config.ts`. A follow-up makes that
-default export explicit; the backend build and focused security-header HTTP
-test pass locally. The Vercel-only failure was not reproducible locally, so a
-new hosted build is still required. The previously recorded local verification
-passed `pnpm test` (backend 79, frontend 103),
+Prisma Client successfully, then failed with TS2349 on the Helmet import in
+`backend/src/http/security-config.ts`. The first import-only follow-up also
+failed in a Vercel preview. The current change loads Helmet's callable CommonJS
+export through Node's `createRequire`; the backend build, workspace build, and
+focused security-header HTTP test pass locally. A new hosted build is still
+required. The previously recorded local verification passed `pnpm test`
+(backend 79, frontend 103),
 `pnpm test:e2e` (74), the guarded PostgreSQL suite (29), `pnpm lint`,
 `pnpm typecheck`, and `pnpm build`; the PostgreSQL suite found no pending
 migrations after applying the limiter migration. Public production readiness

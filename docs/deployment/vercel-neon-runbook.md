@@ -1,14 +1,21 @@
 # Vercel and Neon deployment runbook
 
 **Status:** P7 configuration was merged into `main` by PR #4 at
-`bac4a91653b450bb01e6192d2b5741092d9b32d0`. A Vercel backend build was
-attempted on that commit and failed because Prisma Client generation did not
-run before NestJS compilation. A local follow-up on
-`fix/p7-prisma-client-generation` adds Prisma generation to the backend build;
-it must be merged and redeployed before Vercel build success is verified. A
-hosted deployment, database readiness check, and production smoke test have
-not been verified. Follow the deployment steps below after the build fix is
-merged; keep the service protected until all checks pass.
+`bac4a91653b450bb01e6192d2b5741092d9b32d0`. PR #5 added Prisma Client
+generation before NestJS compilation and merged as
+`336336e0f8aef006dd329486858ac04163f44787`. A fresh build on that commit
+generated Prisma Client but failed on Helmet's imported middleware type. The
+first follow-up preview still failed; the current follow-up uses Node's
+`createRequire` for Helmet's callable CommonJS export and passes local backend
+build and security-header checks. Vercel verification is still pending.
+
+An additional Vercel project preview failed with `NEXT_NO_VERSION` because it
+is configured to expect Next.js. This repository's frontend is React/Vite; for
+the frontend project, set Root Directory to `frontend` and Framework Preset to
+Vite. The API project must use Root Directory `backend` and NestJS. This
+project-setting issue cannot be corrected by the backend package build script.
+No hosted deployment, database readiness check, or production smoke test has
+been verified; keep the service protected until those checks pass.
 
 This repository is a pnpm monorepo with a static React/Vite SPA and a NestJS
 REST API. Use two Vercel projects from the same GitHub repository. The SPA uses
