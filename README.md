@@ -6,7 +6,7 @@ A full-stack event ticket booking application developed from the Incubyte Event 
 
 ## Project status
 
-This checkout contains the attendee/admin SPA, NestJS REST API, Prisma/PostgreSQL persistence, authentication, event discovery/management, ticket booking, booking history/cancellation, and archived-event history. The latest local unit/UI, HTTP, and PostgreSQL suites, lint, typecheck, build, and dependency audit pass. It is **not ready for public deployment**: GitHub Actions has not run on this branch, the API is not yet adapted/routed for Vercel, the production database/provider/region are unselected, the request limiter is process-local, and production operational controls remain open. See [current project status](docs/development/current-status.md), the [implementation plan](docs/development/implementation-plan.md), and the [assessment audit](docs/development/project-audit.md) for evidence and remaining work.
+This checkout contains the attendee/admin SPA, NestJS REST API, Prisma/PostgreSQL persistence, authentication, event discovery/management, ticket booking, booking history/cancellation, and archived-event history. Local unit/UI, HTTP, PostgreSQL, lint, typecheck, build, and dependency audit checks pass; GitHub Actions run [48992705590](https://github.com/Saahillia/event-ticket-booking-system/actions/runs/48992705590) also passed all workflow steps on `feature/phase-6-ci`. It is **not ready for public deployment**: no Vercel routing/API configuration exists, the production database/provider/region are unselected, the request limiter is process-local, and production operational controls remain open. See [current project status](docs/development/current-status.md), the [implementation plan](docs/development/implementation-plan.md), and the [assessment audit](docs/development/project-audit.md) for evidence and remaining work.
 
 ## Product overview
 
@@ -318,9 +318,9 @@ API origin before browser-to-API traffic can work.
 
 Before any public deployment, resolve and verify all of the following:
 
-- Push the reviewed phase branch and obtain a green remote GitHub Actions run;
-  the local frontend, HTTP, PostgreSQL, build, lint, typecheck, and dependency
-  audit checks currently pass.
+- The pushed `feature/phase-6-ci` branch passed GitHub Actions run
+  `48992705590`; rerun CI after any deployment-related change. This does not
+  verify deployment, live browser flows, or production operations.
 - Add and verify a Vercel-compatible NestJS API entry point plus a production
   `/api` route from the SPA project to the API, or an explicitly configurable
   API origin. Local Vite proxy behavior does not provide production routing.

@@ -115,17 +115,17 @@ implementation and the test evidence cited in each card. “Partial” means
 foundation or documentation exists but the phase's product acceptance criteria
 are not satisfied.
 
-| Phase                                           | Current status             | Evidence / remaining work                                                                                                                                                                                                                                              |
-| ----------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0. Product, repository, and design readiness    | **Partial**                | Assessment/scope/HLD/security docs, Domain LLD/API specs, and workspace exist. P0-02 clean-checkout setup has not been verified from a fresh clone, and P0-04 licensing/visibility remains blocked.                                                                    |
-| 1. Persistence and test foundation              | **Verified**               | P1 migration and guarded test harness are committed on `main` and in the P4/P5 branch ancestry. The former `/tmp` P1 worktree path is absent.                                                                                                                          |
-| 2. Authentication, identity, and abuse controls | **Verified**               | P2-01 PostgreSQL-backed authentication and P2-02 auth-route abuse controls are verified on `feature/phase-2-auth-abuse-controls`. P3-01/P3-02 event limits are verified; P4 policy and production multi-instance storage remain.                                       |
-| 3. Events API and discovery                     | **Verified**               | P3-01 administrator mutation API and standalone form components, and P3-02 public listing/search with the owner-reviewed discovery page, are verified on `feature/phase-3-events`.                                                                                     |
-| 4. Booking transaction and attendee booking     | **Partial**                | P4-01 and P4-02 HTTP/PostgreSQL behavior pass in the active P6 checkout, but assessment-required TDD commit chronology is unverified. Full live browser journeys and production rate-limit controls remain open.                                                       |
-| 5. Frontend journeys and accessibility          | **Implemented—unverified** | P5-01 through P5-03 are committed on `feature/phase-5-frontend` (`a088374`); the active Phase 6 checkout passes 102 frontend and 74 HTTP tests, but no full live browser journey or assessment TDD commit chronology exists.                                           |
-| 6. Hardening, CI, and release readiness         | **In progress**            | Local Phase 6 checks pass: 78 backend unit, 102 frontend, 74 HTTP, 28 PostgreSQL tests, lint/typecheck/build, and dependency audit. P6-02 remains Partial until remote Actions and deliberate-failure workflow behavior are verified. Production controls remain open. |
-| 7. Deployment and live operations               | **Not started (queued)**   | User wants Vercel deployment after the current code/docs/GitHub work is complete. No deployment configuration, production environment, live URL, operational monitoring, or restore drill is claimed yet.                                                              |
-| 8. Assessment submission                        | **Not started**            | No verified final screenshots, final test report, original prompt exports folder, or verified bundle is documented.                                                                                                                                                    |
+| Phase                                           | Current status             | Evidence / remaining work                                                                                                                                                                                                                                                  |
+| ----------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Product, repository, and design readiness    | **Partial**                | Assessment/scope/HLD/security docs, Domain LLD/API specs, and workspace exist. P0-02 clean-checkout setup has not been verified from a fresh clone, and P0-04 licensing/visibility remains blocked.                                                                        |
+| 1. Persistence and test foundation              | **Verified**               | P1 migration and guarded test harness are committed on `main` and in the P4/P5 branch ancestry. The former `/tmp` P1 worktree path is absent.                                                                                                                              |
+| 2. Authentication, identity, and abuse controls | **Verified**               | P2-01 PostgreSQL-backed authentication and P2-02 auth-route abuse controls are verified on `feature/phase-2-auth-abuse-controls`. P3-01/P3-02 event limits are verified; P4 policy and production multi-instance storage remain.                                           |
+| 3. Events API and discovery                     | **Verified**               | P3-01 administrator mutation API and standalone form components, and P3-02 public listing/search with the owner-reviewed discovery page, are verified on `feature/phase-3-events`.                                                                                         |
+| 4. Booking transaction and attendee booking     | **Partial**                | P4-01 and P4-02 HTTP/PostgreSQL behavior pass in the active P6 checkout, but assessment-required TDD commit chronology is unverified. Full live browser journeys and production rate-limit controls remain open.                                                           |
+| 5. Frontend journeys and accessibility          | **Implemented—unverified** | P5-01 through P5-03 are committed on `feature/phase-5-frontend` (`a088374`); the active Phase 6 checkout passes 102 frontend and 74 HTTP tests, but no full live browser journey or assessment TDD commit chronology exists.                                               |
+| 6. Hardening, CI, and release readiness         | **In progress**            | Local Phase 6 checks and remote Actions run `48992705590` pass (78 backend unit, 102 frontend, 74 HTTP, 28 PostgreSQL tests, lint/typecheck/build/audit). P6-02 remains Partial until deliberate-failure behavior is separately verified. Production controls remain open. |
+| 7. Deployment and live operations               | **Not started (queued)**   | User wants Vercel deployment after the current code/docs/GitHub work is complete. No deployment configuration, production environment, live URL, operational monitoring, or restore drill is claimed yet.                                                                  |
+| 8. Assessment submission                        | **Not started**            | No verified final screenshots, final test report, original prompt exports folder, or verified bundle is documented.                                                                                                                                                        |
 
 Allowed status values for individual work items: **Not started**, **In
 progress**, **Blocked**, **Partial**, **Implemented—unverified**, **Verified**,
@@ -2608,8 +2608,8 @@ only for admins` failed because the route returned 404 instead of the expected
 
 ### P6-02 — CI, test strategy, and supply-chain checks
 
-- **Status:** In progress on `feature/phase-6-ci`; pushed run failed during
-  tool setup because `setup-node` could not find pnpm before Corepack activation
+- **Status:** Partial on `feature/phase-6-ci`; remote run `48992705590` passed
+  all configured checks; deliberate-failure behavior remains unverified
 - **Outcome:** every branch receives repeatable automated quality feedback.
 - **UI:** CI status/checks visible on pull request; no product screen.
 - **API/data:** CI runs format/lint/typecheck/build/unit/API tests; isolated
@@ -2910,9 +2910,19 @@ only for admins` failed because the route returned 404 instead of the expected
   known vulnerabilities. On that final lockfile, `pnpm test` passed backend
   78/78 and frontend 102/102; `pnpm test:e2e` passed 74/74;
   `pnpm --filter @event-booking/backend test:postgres` passed 28/28;
-  `pnpm lint`, `pnpm typecheck`, and `pnpm build` passed. The remaining P6-02
-  evidence gap is a remote GitHub Actions run and deliberate-failure workflow
-  validation; the card remains Partial. These are local checks only.
+  `pnpm lint`, `pnpm typecheck`, and `pnpm build` passed. The remote GitHub
+  Actions and deliberate-failure validation remained open at that point.
+
+- **Remote GitHub Actions verification (2026-12-12):** run
+  [`48992705590`](https://github.com/Saahillia/event-ticket-booking-system/actions/runs/48992705590)
+  on commit `9f112f9` completed successfully. All 15 workflow steps passed:
+  frozen install, Prisma generation, lint, typecheck, build, backend 78/78 and
+  frontend 102/102 tests, HTTP 74/74, isolated PostgreSQL migrations plus
+  integration 28/28, and `pnpm audit --audit-level high` (no known
+  vulnerabilities). The workflow also produced real failure results on earlier
+  commits while tests failed; a separately deliberate failure injection was
+  not performed, so the card remains Partial. Do not infer production safety
+  from CI success.
 
 ### P6-03 — Accessibility, compatibility, and performance review
 

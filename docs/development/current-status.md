@@ -1,8 +1,8 @@
 # Current project status
 
-**Updated:** 2026-12-12
+**Updated:** 2026-12-13
 
-## Latest verification snapshot (2026-12-12)
+## Latest verification snapshot (2026-12-13)
 
 This snapshot supersedes earlier test counts recorded below for the current
 Phase 6 worktree. `pnpm install --frozen-lockfile` passed. `pnpm test` passed:
@@ -11,11 +11,14 @@ frontend tests 102/102. `pnpm test:e2e` passed 74/74. The guarded PostgreSQL
 suite passed 28/28, including the archived-event stable pagination check.
 `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm audit --audit-level low`
 passed; the dependency audit reported no known vulnerabilities after locking
-patched `effect@3.22.1` and `minimatch@11.0.10`. There is no remote GitHub
-Actions run, complete browser/API/database journey, production deployment,
-screenshot set, or final test report. Local software checks pass; public
-release remains blocked by Vercel/API routing, provider/region and secret/role
-choices, shared rate limiting, operational controls, and remote CI evidence.
+patched `effect@3.22.1` and `minimatch@11.0.10`. GitHub Actions run
+[`48992705590`](https://github.com/Saahillia/event-ticket-booking-system/actions/runs/48992705590)
+passed every step on commit `9f112f9`: backend 78, frontend 102, HTTP 74,
+PostgreSQL 28, lint, typecheck, build, migrations, and dependency audit. There
+is no complete browser/API/database journey, production deployment, screenshot
+set, or final test report. Public release remains blocked by Vercel/API routing,
+provider/region and secret/role choices, shared rate limiting, and operational
+controls.
 
 The detailed phase snapshots below preserve their original evidence chronology
 and may contain older counts or branch-specific states. Use this latest
@@ -31,8 +34,9 @@ planned functionality. It contains no local environment values or credentials.
 unexpected-error responses, redacted request logging/IDs, HTTP timeouts,
 schema-aware readiness, and a guarded local development runner. P4-02 is
 carried into this checkout. P6-04's archived-event endpoint/history and refresh
-states pass HTTP (74), PostgreSQL (28), and UI tests. P6-02's local CI constituents and
-dependency audit pass; no remote Actions run exists. Production TLS/proxy, DB
+states pass HTTP (74), PostgreSQL (28), and UI tests. P6-02's local checks and
+dependency audit pass, and remote run `48992705590` passed all workflow steps.
+Deliberate-failure workflow verification is still open. Production TLS/proxy, DB
 roles, shared rate-limit storage, deployment routing, and complete browser
 journeys remain open.
 

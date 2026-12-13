@@ -1,6 +1,6 @@
 # Assessment and repository audit
 
-**Reviewed:** 2026-12-12 (refreshed against the current working tree)
+**Reviewed:** 2026-12-13 (refreshed against the current working tree)
 **Scope:** The supplied assessment PDF and all non-generated, non-secret
 project files visible in the `feature/phase-6-ci` checkout, including current
 uncommitted P6-04 catalog/admin work. The PDF is
@@ -12,8 +12,9 @@ HTTP, lint, typecheck, build, dependency audit, and PostgreSQL test attempts.
 On 2026-12-12, the latest reruns passed: frozen install, `pnpm test` (78
 backend unit and 102 frontend tests), `pnpm test:e2e` (74 HTTP tests), and the
 guarded PostgreSQL suite (28 integration tests), plus lint, typecheck, build,
-and `pnpm audit --audit-level low` with no known vulnerabilities. No coverage
-report, penetration test, remote Actions run, production smoke test, or
+and `pnpm audit --audit-level low` with no known vulnerabilities. Remote
+GitHub Actions run `48992705590` passed all checks, including PostgreSQL
+integration. No coverage report, penetration test, production smoke test, or
 complete live browser journey was run.
 `pnpm peers check` identified an existing
 `@nestjs/jwt`/NestJS 12 peer-range mismatch that remains a pre-production item.
@@ -33,8 +34,10 @@ behavior from remaining work.
 The earlier Phase 6 operational notes below are historical; their test counts
 are superseded by the fresh run recorded above. In this worktree, the API has
 Helmet headers, exact-origin CORS, redacted error logging, request IDs,
-timeouts, and schema-aware readiness. A CI workflow exists but has no remote
-GitHub Actions result. The current dependency audit is clean after reviewed
+timeouts, and schema-aware readiness. GitHub Actions run `48992705590` passed
+lint, typecheck, build, unit/frontend, HTTP, PostgreSQL, and dependency audit
+steps. Deliberate-failure workflow behavior remains unverified. The current
+dependency audit is clean after reviewed
 workspace overrides for the patched transitive packages. The guarded local development runner
 uses loopback PostgreSQL via Docker Compose or Podman and applies checked-in
 migrations before Nest watch mode. Local startup evidence does not establish
