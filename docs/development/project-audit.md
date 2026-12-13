@@ -2,49 +2,48 @@
 
 **Reviewed:** 2026-12-13 (refreshed against the current working tree)
 **Scope:** The supplied assessment PDF and all non-generated, non-secret
-project files visible in the `feature/phase-6-ci` checkout, including current
-uncommitted P6-04 catalog/admin work. The PDF is
+project files visible in the `feature/p7-vercel-readiness` checkout, including
+the P7-01 deployment preparation. The PDF is
 intentionally git-ignored; its durable requirements are summarized in
 [assessment traceability](../requirements/assessment-traceability.md).
 **Verification level:** Direct PDF text review, static inspection of the
-workspace/backend/frontend/schema/docs/Git state, and fresh unit/UI, mocked
-HTTP, lint, typecheck, build, dependency audit, and PostgreSQL test attempts.
-On 2026-12-12, the latest reruns passed: frozen install, `pnpm test` (78
-backend unit and 102 frontend tests), `pnpm test:e2e` (74 HTTP tests), and the
-guarded PostgreSQL suite (28 integration tests), plus lint, typecheck, build,
-and `pnpm audit --audit-level low` with no known vulnerabilities. Remote
-GitHub Actions run `48992705590` passed all checks, including PostgreSQL
-integration. No coverage report, penetration test, production smoke test, or
-complete live browser journey was run.
+workspace/backend/frontend/schema/docs/Git state, and recorded P7-01
+verification: frontend tests (103), backend HTTP tests (74), PostgreSQL
+integration tests (29), lint, typecheck, and frontend build. Earlier P6
+verification includes backend unit tests (78), frontend tests (102),
+PostgreSQL integration tests (28), full dependency audit, and GitHub Actions
+run `48992705590`. The P7 PostgreSQL suite applied the new limiter migration.
+No coverage report, penetration test, production smoke test, or complete live
+browser journey was run.
 `pnpm peers check` identified an existing
 `@nestjs/jwt`/NestJS 12 peer-range mismatch that remains a pre-production item.
 
 ## Executive result
 
 The repository contains P1 persistence, P2 authentication, P3 event
-management/discovery, P4 booking/history/cancellation APIs, and P5 attendee
-and administrator SPA routes. The latest unit/UI, HTTP, and PostgreSQL suites
-pass, as do lint, typecheck, build, and the full dependency audit. Existing TDD
-chronology gaps remain documented in the plan and cannot be remedied by later
-green runs. Production controls still block public release.
-Auth, event, and booking rate limits use single-process storage. The application
-is not complete or production-ready; the matrix below separates delivered
-behavior from remaining work.
+management/discovery, P4 booking/history/cancellation APIs, P5 attendee and
+administrator SPA routes, and locally prepared P7 deployment configuration.
+P7's shared PostgreSQL limiter and its concurrent/expiry behavior have local
+PostgreSQL evidence. Existing TDD chronology gaps remain documented and cannot
+be repaired by later green runs. Public production release remains blocked:
+the selected Vercel/Neon setup has not been created, deployed, or tested live,
+and backup/restore and operational response controls have no evidence.
 
 The earlier Phase 6 operational notes below are historical; their test counts
-are superseded by the fresh run recorded above. In this worktree, the API has
+are superseded by the P7 checkpoint above. In this worktree, the API has
 Helmet headers, exact-origin CORS, redacted error logging, request IDs,
 timeouts, and schema-aware readiness. GitHub Actions run `48992705590` passed
 lint, typecheck, build, unit/frontend, HTTP, PostgreSQL, and dependency audit
 steps. Deliberate-failure workflow behavior remains unverified. The current
 dependency audit is clean after reviewed
-workspace overrides for the patched transitive packages. The guarded local development runner
-uses loopback PostgreSQL via Docker Compose or Podman and applies checked-in
-migrations before Nest watch mode. Local startup evidence does not establish
-production networking, database roles, shared rate limiting, or backup/
-restoration readiness. P4-02 routes are now present in this worktree; their
-PostgreSQL persistence/transaction verification passes in the latest guarded
-28-test suite. The remaining gap is a full browser-to-API-to-database journey.
+workspace overrides for the patched transitive packages. The guarded local
+development runner uses loopback PostgreSQL via Docker Compose or Podman and
+applies checked-in migrations before Nest watch mode. P7 adds shared limiter
+storage and locally prepared deployment workflows; no hosted networking,
+database roles, or backup/restore readiness has been verified. P4-02 routes
+and PostgreSQL persistence/transaction verification are present; the latest
+guarded suite passes 29 tests. A full browser-to-API-to-database journey
+remains open.
 
 ## PDF requirement status
 
@@ -53,31 +52,31 @@ checkout. Documentation of a target design alone is “documented/planned.”
 
 | PDF area / requirement                                                                        | Status                                                          | Repository evidence and gap                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Objective: full-stack event booking with API, database, frontend, tests, modern workflow      | Partial                                                         | Separate NestJS and React applications, PostgreSQL schema/migrations, authentication, discovery, admin event management, bookings, and booking history/cancellation routes exist. Current local suites pass; no complete browser journey, remote CI result, or release verification exists.                                                                                                                                                                                                             |
-| Allowed backend technology and persistent database                                            | Implemented and PostgreSQL verified                             | Node/TypeScript/NestJS, PostgreSQL, and Prisma are present. Schema/migration and 28 guarded PostgreSQL integration tests passed in the latest run.                                                                                                                                                                                                                                                                                                                                                      |
+| Objective: full-stack event booking with API, database, frontend, tests, modern workflow      | Partial                                                         | Separate NestJS and React applications, PostgreSQL schema/migrations, authentication, discovery, admin event management, bookings, and booking history/cancellation routes exist. Fresh local suites pass; Phase 6 CI passed in run `48992705590`. No P7 CI result, complete browser journey, or production release verification exists.                                                                                                                                                              |
+| Allowed backend technology and persistent database                                            | Implemented and PostgreSQL verified                             | Node/TypeScript/NestJS, PostgreSQL, and Prisma are present. Schema/migration and 29 guarded PostgreSQL integration tests passed in the latest run.                                                                                                                                                                                                                                                                                                                                                      |
 | Register and log in; token authentication                                                     | Partial                                                         | Auth routes, Argon2id hashing, JWT verification/role guards, configurable per-IP auth limits, and PostgreSQL persistence are implemented. P5-01 routes the existing forms to the API and stores only validated allowlisted user/token fields in React memory. Frontend tests cover success, malformed/extra response fields, logout, reload, expiry, HTTP errors, and network failure. The work item remains Implemented—unverified for incomplete TDD chronology; no live browser/API journey was run. |
 | Admin-only create/update/delete event                                                         | Partial                                                         | P3-01 API create/update/archive and add-seats operations are protected and verified with HTTP and PostgreSQL tests. P5-03 routes the existing admin forms to those APIs; browser tests mock the API, while backend authorization remains enforced by P3 guards.                                                                                                                                                                                                                                         |
 | Upcoming event listing and search by name, venue, category, dates, price                      | Implemented — P3-02 verified                                    | Public list/search routes, bounded filters/pagination, database-backed queries, and the API-backed discovery page are covered by HTTP, PostgreSQL, and UI tests. The owner-reviewed page groups existing filters behind an accessible disclosure.                                                                                                                                                                                                                                                       |
 | Event ID/code/name/venue/category/date-time/price/inventory; unique event code                | Implemented for P3-01 event mutation                            | API validates and normalizes event fields, uses decimal-string INR prices and UTC instants, and relies on PostgreSQL uniqueness and inventory constraints. P3-02 adds public listing/search over these records.                                                                                                                                                                                                                                                                                         |
-| Book tickets; admin adds seats                                                                | Implemented; PostgreSQL verified                                | Booking uses an atomic Prisma transaction and admin add-seats is protected in the API; the SPA includes the relevant forms. The latest guarded PostgreSQL suite passed 28 tests, including transaction and inventory behavior.                                                                                                                                                                                                                                                                          |
+| Book tickets; admin adds seats                                                                | Implemented; PostgreSQL verified                                | Booking uses an atomic Prisma transaction and admin add-seats is protected in the API; the SPA includes the relevant forms. The latest guarded PostgreSQL suite passed 29 tests, including transaction, inventory, and shared rate-limit behavior.                                                                                                                                                                                                                                                    |
 | User booking list and owner cancellation before start, once only                              | Implemented; PostgreSQL integration passed                      | Booking-history controller/service, bounded pagination, ownership checks, one-time cancellation logic, SPA route/client, and PostgreSQL tests are present. The latest guarded PostgreSQL suite passed; no complete live browser-to-API journey was run.                                                                                                                                                                                                                                                 |
 | Ticket input whole number >= 1, <= inventory; rejected operation leaves inventory unchanged   | Implemented for booking                                         | P4-01 DTO and conditional update enforce a positive bounded count and current inventory. PostgreSQL tests verify rejected requests preserve inventory.                                                                                                                                                                                                                                                                                                                                                  |
 | Reject booking after event start                                                              | Implemented for booking                                         | P4-01 checks event start in the conditional transaction update; PostgreSQL integration test verifies a started event is rejected.                                                                                                                                                                                                                                                                                                                                                                       |
 | Store booking user/event/count/booking time/status and price-time total                       | Implemented for P4-01                                           | P4-01 creates bookings from the verified JWT subject, stores exact Decimal price/total snapshots, and verifies historical price after event price changes.                                                                                                                                                                                                                                                                                                                                              |
 | Concurrent bookings never oversell; cancellation returns inventory exactly once               | Implemented and PostgreSQL tested                               | Atomic booking/cancellation transaction code and PostgreSQL tests are present; the latest guarded PostgreSQL suite passed. No production load/concurrency test was run.                                                                                                                                                                                                                                                                                                                                 |
-| React SPA using HTML5, CSS3, Tailwind, React                                                  | Implemented; frontend suite passed                              | The SPA contains discovery/auth, attendee booking/history, and admin event management routes. The latest frontend suite passed 102/102; a live browser/API journey was not run.                                                                                                                                                                                                                                                                                                                         |
+| React SPA using HTML5, CSS3, Tailwind, React                                                  | Implemented; frontend suite passed                              | The SPA contains discovery/auth, attendee booking/history, and admin event management routes. The latest frontend suite passed 103/103; a live browser/API journey was not run.                                                                                                                                                                                                                                                                                                                         |
 | Registration/login, event dashboard/search, booking controls, My Bookings/cancel, admin forms | Implemented at UI/API boundaries; integrated journey unverified | Routes, API clients, and forms exist. UI tests mock network behavior and do not establish a full browser-to-API-to-PostgreSQL journey.                                                                                                                                                                                                                                                                                                                                                                  |
 | Responsive, visually appealing, clear UX                                                      | Partial                                                         | The discovery page uses responsive layout and accessible labels/states, with focused UI tests, and the owner approved the final filter disclosure. Broader accessibility/responsive review across the complete product remains pending.                                                                                                                                                                                                                                                                 |
 | TDD with Red-Green-Refactor, especially backend                                               | Partial / unverified                                            | P4-02 has an inspectable route-missing HTTP Red and passing HTTP Green, but later cases/PostgreSQL tests were added after implementation and no separate commits exist. P5 has route-missing and unexpected-field Red evidence; P5-01's expiry Red was invalid, and no separate test/implementation commits exist. Preserve these evidence gaps; do not invent chronology.                                                                                                                              |
 | High meaningful test coverage                                                                 | Partial                                                         | Latest P6 run passed backend unit (78), frontend (102), HTTP (74), and PostgreSQL integration (28) tests. No coverage report was run, and a complete live browser journey remains unverified.                                                                                                                                                                                                                                                                                                           |
 | Clean/maintainable code and documentation                                                     | Foundation present                                              | Architecture, learning, security, status, and workflow docs are substantial. Product code is too small to assess maintainability beyond the starter boundary.                                                                                                                                                                                                                                                                                                                                           |
 | Frequent descriptive commits                                                                  | Unverified                                                      | The repository has a foundation commit and Phase 2 feature work; this short history does not establish a long-term commit cadence. Never fabricate history.                                                                                                                                                                                                                                                                                                                                             |
-| README project/setup/screenshots/My AI Usage                                                  | Partial                                                         | Local setup, test commands, current verification, and Vercel blockers are documented. No final product screenshots are included. The exact heading exists, but the owner's personal reflection and complete tool/session inventory still need completion from their actual experience.                                                                                                                                                                                                                  |
-| Test report                                                                                   | Not delivered                                                   | No report file; none should be written until the relevant suite has actually run.                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| README project/setup/screenshots/My AI Usage                                                  | Partial                                                         | Local setup, test commands, current verification, Vercel blockers, and embedded final UI screenshots are documented. The exact heading exists, but the owner's personal reflection and complete tool/session inventory still need completion from their actual experience.                                                                                                                                                                                                                            |
+| Test report                                                                                   | Not delivered                                                   | Fresh local results are now recorded in README/current status, but no separately packaged final assessment test report exists. Do not describe local checks as a browser journey or production result.                                                                                                                                                                                                                                                                                                  |
 | Complete original AI exports in root `prompts/`                                               | Not delivered / must be maintained                              | No `prompts/` directory was present in the inspected file list. Export each actual session in the tool's original format; never reconstruct a transcript from memory.                                                                                                                                                                                                                                                                                                                                   |
 | Public repository or verified Git bundle                                                      | Verified                                                        | Owner selected a public repository; `LICENSE` and README state all-rights-reserved terms for original project materials. GitHub API readback confirmed PUBLIC visibility and `main` as default branch on 2026-12-13: https://github.com/Saahillia/event-ticket-booking-system. Third-party media retain their own attributions and licenses.                                                                                                                                                                |
 | Fresh repository with first commit after receiving assessment                                 | Unverified                                                      | The current inspection cannot establish receipt date or repository provenance. Preserve truthful history and verify this criterion against the actual assessment receipt and Git metadata before submission.                                                                                                                                                                                                                                                                                            |
-| Optional deployment                                                                           | Requested; blocked                                              | No Vercel configuration or live URL exists. The backend has no Vercel request-handler entry point, the frontend has no production API routing, database/region remain unselected, shared rate limits and production operations remain unresolved, and remote CI has not run. The current dependency audit is clean.                                                                                                                                                                                     |
+| Optional deployment                                                                           | Requested; locally prepared, production blocked                | Separate Vercel configs, configurable frontend API origin, Neon-backed shared limiter, protected manual migration/admin-bootstrap workflows, and an operator runbook are present on P7. Owner selections remain Vercel/Neon Singapore, with manual dashboard setup. No cloud resources, live URL, production secrets/roles, live smoke test, restore drill, or monitoring/incident ownership have been verified. P7 is not merged into `main`; fresh local checks pass, while P7 CI and hosted checks remain open. |
 
 ## Project structure and implementation inspected
 
@@ -85,8 +84,8 @@ checkout. Documentation of a target design alone is “documented/planned.”
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Root workspace                | `package.json`, `pnpm-workspace.yaml`, lockfile, `.nvmrc`                                                                    | pnpm workspace with distinct `backend/` and `frontend/` packages; consistent with the monorepo and separate-app requirement.                                                                                                                                         |
 | Backend                       | `backend/src/main.ts`, app/auth/users/events modules, Prisma boundary                                                        | NestJS Express application with global DTO validation, configured CORS, health/readiness, auth, role-protected event mutations, per-route throttling, and Prisma persistence.                                                                                        |
-| Backend tests                 | Unit specs, mocked HTTP E2E specs, and PostgreSQL integration specs                                                          | P3-01 historical verification and later phase evidence are recorded in the plan. The latest current worktree unit run passed 78 tests; HTTP passed 74/74; PostgreSQL integration passed 28/28.                                                                       |
-| Frontend                      | `frontend/src/App.tsx`, `frontend/src/auth/`, `frontend/src/events/`, `frontend/src/bookings/`, test setup, CSS, Vite config | API-backed discovery/search, auth, attendee booking/history, and admin event management are routed. Current API clients use relative `/api` paths with a Vite development proxy; production routing is not configured. The latest frontend run passed 102/102 tests. |
+| Backend tests                 | Unit specs, mocked HTTP E2E specs, and PostgreSQL integration specs                                                          | Fresh P7 run passed backend unit 79/79, HTTP 74/74, and PostgreSQL integration 29/29. The PostgreSQL suite verifies shared counter increments/expiry, not hosted Vercel invocations.                                                                                  |
+| Frontend                      | `frontend/src/App.tsx`, `frontend/src/auth/`, `frontend/src/events/`, `frontend/src/bookings/`, test setup, CSS, Vite config | API-backed journeys use configurable `VITE_API_BASE_URL`; local development retains the Vite proxy. Frontend P7 verification passed 103 tests, typecheck, lint, and build. Production domain/CORS behavior remains unverified.                                      |
 | Database/local services       | Prisma schema/config/migration and guarded test harness; Compose templates                                                   | P1 migration and test harness are integrated and verified here; the original P1 worktree remains preserved. Do not expose local credentials or use local Compose unchanged in production.                                                                            |
 | Architecture and requirements | `docs/architecture`, `docs/requirements`, ADR                                                                                | Useful conceptual architecture and requirements. Diagrams are labeled as target/conceptual in places; keep this distinction as implementation evolves.                                                                                                               |
 | Security/process docs         | `docs/security`, `AGENTS.md`, `.github/copilot-instructions.md`                                                              | Strong baseline and AI/developer guidance are present. Operational controls remain design requirements, not implemented controls.                                                                                                                                    |
@@ -97,8 +96,8 @@ checkout. Documentation of a target design alone is “documented/planned.”
 The detailed security control inventory is in the
 [security readiness audit](../security/security-readiness-audit.md). P2 auth
 and P3-01 event mutation behavior are verified at their stated HTTP, UI, and
-PostgreSQL boundaries. Booking authorization and production controls remain
-unimplemented.
+PostgreSQL boundaries. Booking ownership is verified locally; production
+controls remain operationally unverified.
 
 ### Sound foundations
 
@@ -123,28 +122,25 @@ unimplemented.
    upcoming list; archived/past-event management remains out of scope unless
    an admin-history requirement is approved.
 3. ADR-002 records in-memory bearer token storage, controlled admin bootstrap,
-   P2/P3 limits, and the P4-01 booking-write policy. Production shared limiter
-   storage, trusted proxy configuration, and logout/revocation remain open.
+   P2/P3 limits, and the P4-01 booking-write policy. P7 adds a PostgreSQL
+   shared store and Vercel client-IP handling; hosted operation and
+   logout/revocation remain open.
 4. P4-01's conditional transaction, price snapshot, and no-oversell behavior
-   are implemented and PostgreSQL-tested. P4-02 pagination/privacy decisions
-   are selected and implementation exists in a separate uncommitted worktree;
-   run its PostgreSQL tests when the isolated test server is available.
-5. Define operational boundaries before deployment: readiness versus
-   liveness, migration release step, least-privilege database roles, backup and
-   restore, TLS, CORS/security headers, and secret management.
+   and P4-02 ownership/history behavior are implemented and PostgreSQL-tested.
+5. Complete deployment operations before exposure: production migration with
+   distinct least-privilege roles, exact origins/secrets, backup/restore,
+   monitoring, TLS and live user-flow verification.
 
 ### Prioritized recommendations
 
-**P0 — before dependent feature implementation:** keep the requirement/status
-matrix current, preserve the original P1 worktree, and integrate the selected
-P4-02 implementation only after transaction behavior is verified against the
-isolated PostgreSQL database.
+**P0 — before submission/launch:** preserve original evidence and verify the
+assessment receipt date against the first commit. Do not claim complete prompt
+exports or owner reflection until supplied by the owner.
 
-**P1 — during feature delivery:** finish P4-02 PostgreSQL verification for
-bounded history, ownership checks, atomic restoration, and concurrent
-cancellation; then integrate the backend into the P5/P6 checkout. Continue API
-contract documentation, CI checks for build/lint/typecheck/tests, secret
-scanning, and dependency review.
+**P1 — before public exposure:** create and verify the selected Vercel/Neon
+resources, run the controlled migration, smoke-test real user journeys, and
+record restore and incident-response evidence. Review secret-scanning
+availability and dependency status.
 
 **P2 — before submission/launch:** complete end-to-end journeys and
 PostgreSQL-backed concurrency coverage; audit keyboard/screen-reader and

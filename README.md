@@ -6,7 +6,7 @@ A full-stack event ticket booking application developed from the Incubyte Event 
 
 ## Project status
 
-This checkout contains the attendee/admin SPA, NestJS REST API, Prisma/PostgreSQL persistence, authentication, event discovery/management, ticket booking, booking history/cancellation, and archived-event history. Local unit/UI, HTTP, PostgreSQL, lint, typecheck, build, and dependency audit checks pass; GitHub Actions run [48992705590](https://github.com/Saahillia/event-ticket-booking-system/actions/runs/48992705590) also passed all workflow steps on `feature/phase-6-ci`. It is **not ready for public deployment**: no Vercel routing/API configuration exists, the production database/provider/region are unselected, the request limiter is process-local, and production operational controls remain open. See [current project status](docs/development/current-status.md), the [implementation plan](docs/development/implementation-plan.md), and the [assessment audit](docs/development/project-audit.md) for evidence and remaining work.
+This checkout contains the attendee/admin SPA, NestJS REST API, Prisma/PostgreSQL persistence, authentication, event discovery/management, ticket booking, booking history/cancellation, and archived-event history. The P7 deployment configuration and shared PostgreSQL rate limiter are prepared locally; the P7 HTTP and PostgreSQL checks pass as recorded in the implementation plan. Earlier GitHub Actions run [48992705590](https://github.com/Saahillia/event-ticket-booking-system/actions/runs/48992705590) passed the Phase 6 workflow, but does not cover P7. The project is **not ready for public deployment**: no Vercel/Neon resources, production secrets/roles, live deployment, smoke test, or backup/restore drill exists. See [current project status](docs/development/current-status.md), the [implementation plan](docs/development/implementation-plan.md), and the [assessment audit](docs/development/project-audit.md) for evidence and remaining work.
 
 ## Product overview
 
@@ -290,16 +290,17 @@ pnpm typecheck
 pnpm build
 ```
 
-**Latest local verification (2026-12-12):** `pnpm install --frozen-lockfile`
-passed. `pnpm test` passed (backend unit
-78/78; frontend 102/102), `pnpm test:e2e` passed (74/74), and
-`pnpm --filter @event-booking/backend test:postgres` passed (28/28). `pnpm
-lint`, `pnpm typecheck`, `pnpm build`, and `pnpm audit --audit-level low`
-passed; the audit reported no known vulnerabilities. The lockfile pins patched
-`effect@3.22.1` and `minimatch@11.0.10` through narrow workspace overrides.
-No current GitHub Actions result, full browser-to-API-to-database journey,
-production smoke test, or final assessment test report is available. These
-results are a status snapshot, **not** the final assessment test report.
+**Latest local verification (2026-12-13):** `pnpm test` passed (backend unit
+79/79; frontend 103/103), `pnpm test:e2e` passed (74/74), and
+`pnpm --filter @event-booking/backend test:postgres` passed (29/29; no pending
+migrations). `pnpm lint`, `pnpm typecheck`, and `pnpm build` passed. The last
+full dependency audit on 2026-12-12 reported no known vulnerabilities; it was
+not rerun for this checkpoint. GitHub Actions run `48992705590` passed the
+Phase 6 workflow, but there is no P7 CI result, full browser-to-API-to-database
+journey, or production smoke test. This is the current test result summary;
+the separately packaged final assessment report is not yet delivered. Genuine
+application screenshots are included below and in
+[`docs/assessment/screenshots/`](docs/assessment/screenshots/).
 
 ## Deployment status: Vercel readiness work is in progress
 
@@ -310,32 +311,35 @@ production database, or live URL has been created or verified yet.
 Vercel documents separate project roots for monorepos and a NestJS deployment
 as a function ([monorepos](https://vercel.com/docs/monorepos),
 [NestJS on Vercel](https://vercel.com/kb/guide/ship-a-nestjs-app-on-vercel)).
-The browser currently calls relative `/api/...` paths and the Vite proxy exists
-only for local development. A Vercel frontend project and a separately hosted API function
-therefore need an explicit production `/api` rewrite or a reviewed configurable
-API origin before browser-to-API traffic can work.
+The browser API clients now accept `VITE_API_BASE_URL`; local development keeps
+using relative `/api/...` paths and the Vite proxy. Local Vercel configuration
+is prepared for separate `frontend/` and `backend/` project roots, with React
+Router deep-link fallback and the NestJS API in Singapore. The owner selected
+Neon Singapore for PostgreSQL and will configure Vercel manually. Follow the
+[Vercel and Neon runbook](docs/deployment/vercel-neon-runbook.md) for exact
+dashboard values and manual migration steps.
 
 Before any public deployment, resolve and verify all of the following:
 
 - The pushed `feature/phase-6-ci` branch passed GitHub Actions run
   `48992705590`; rerun CI after any deployment-related change. This does not
   verify deployment, live browser flows, or production operations.
-- Add and verify a Vercel-compatible NestJS API entry point plus a production
-  `/api` route from the SPA project to the API, or an explicitly configurable
-  API origin. Local Vite proxy behavior does not provide production routing.
+- Merge and verify the Vercel config and configurable API origin. Set the exact
+  `VITE_API_BASE_URL` and `WEB_ORIGIN` after Vercel assigns project domains.
 - Recheck the committed workspace overrides and lockfile on the Prisma/Nest
   CLI toolchain upgrades; the current audit is clean, but upstream package
   releases may supersede the overrides.
-- Choose a managed PostgreSQL provider and data region for the intended users.
-  Configure separate least-privilege migration and runtime roles, backups, and
-  a tested restore procedure. Do not use the local Compose database in Vercel.
+- Create the selected Neon Singapore project. Configure separate
+  least-privilege migration and runtime roles, backups, and a tested restore
+  procedure. Do not use the local Compose database in Vercel.
 - Configure deployment secrets (`DATABASE_URL`, `JWT_SECRET`, exact
   `WEB_ORIGIN`, and reviewed rate-limit values) in the hosting secret manager;
   never put them in source, browser-visible `VITE_*` variables, or logs.
-- Configure trusted proxy behavior and shared rate-limit storage. The current
-  in-memory limiter is process-local and cannot enforce the configured limit
-  across serverless instances.
-- Rehearse a controlled `prisma migrate deploy`, then verify readiness,
+- Set `RATE_LIMIT_STORAGE=postgres` in Vercel. The API now has a PostgreSQL
+  shared store and uses Vercel's platform-forwarded client IP header. Verify
+  this across separate live function invocations before public release.
+- Run the protected main-only migration workflow with the Neon migration role,
+  then verify readiness,
   liveness, registration/login, event discovery, booking, cancellation,
   admin authorization, redacted logs, and rollback against the actual hosted
   services before promoting a public production deployment.
@@ -412,9 +416,8 @@ tool identity in the required co-author trailer.
 
 ## Assessment delivery artifacts
 
-- **Screenshots:** no final application screenshots are included yet. Capture
-  real screens only after the relevant UI is verified; do not use mockups as
-  evidence.
+- **Screenshots:** genuine application captures are included in this README
+  and saved in [`docs/assessment/screenshots/`](docs/assessment/screenshots/).
 - **Test report:** not delivered. The latest exact command results are recorded
   above and in [current status](docs/development/current-status.md); produce a
   final report only after the release checks pass.
@@ -424,6 +427,34 @@ tool identity in the required co-author trailer.
 - **Deployment:** no Vercel project or live URL exists yet; see the blockers
   above and [P7-01](docs/development/implementation-plan.md).
 - **Local setup:** instructions are in [Run it on a new computer](#run-it-on-a-new-computer).
+
+### Application screenshots
+
+These are captures of the running application with clearly labeled demo
+reservation data.
+
+<details>
+<summary>View application screenshots</summary>
+
+![Event discovery home page](docs/assessment/screenshots/hero.png)
+
+![Upcoming event exploration](docs/assessment/screenshots/explore_events.png)
+
+![Past events gallery](docs/assessment/screenshots/Past_events.png)
+
+![User registration](docs/assessment/screenshots/User_register.png)
+
+![User sign in](docs/assessment/screenshots/User_login.png)
+
+![Administrator sign in](docs/assessment/screenshots/Admin_Login.png)
+
+![Administrator event management](docs/assessment/screenshots/Admin_manage_events.png)
+
+![Administrator creates an event](docs/assessment/screenshots/Admin_create_events.png)
+
+![Administrator edits an event](docs/assessment/screenshots/Admin_event_edits.png)
+
+</details>
 
 The assessment's complete requirements and delivery rules are mapped in
 [assessment traceability](docs/requirements/assessment-traceability.md). The

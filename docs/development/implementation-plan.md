@@ -125,7 +125,7 @@ are not satisfied.
 | 5. Frontend journeys and accessibility          | **Implemented—unverified** | P5-01 through P5-03 are committed on `feature/phase-5-frontend` (`a088374`); the active Phase 6 checkout passes 102 frontend and 74 HTTP tests, but no full live browser journey or assessment TDD commit chronology exists.                                               |
 | 6. Hardening, CI, and release readiness         | **In progress**            | Local Phase 6 checks and remote Actions run `48992705590` pass (78 backend unit, 102 frontend, 74 HTTP, 28 PostgreSQL tests, lint/typecheck/build/audit). P6-02 remains Partial until deliberate-failure behavior is separately verified. Production controls remain open. |
 | 7. Deployment and live operations               | **Not started (queued)**   | User wants Vercel deployment after the current code/docs/GitHub work is complete. No deployment configuration, production environment, live URL, operational monitoring, or restore drill is claimed yet.                                                                  |
-| 8. Assessment submission                        | **Not started**            | No verified final screenshots, final test report, original prompt exports folder, or verified bundle is documented.                                                                                                                                                        |
+| 8. Assessment submission                        | **Not started**            | Final UI screenshots have been added and embedded in README. A separately packaged test report, original prompt exports folder, owner reflection, and receipt-date provenance remain outstanding.                                                                                                                                            |
 
 Allowed status values for individual work items: **Not started**, **In
 progress**, **Blocked**, **Partial**, **Implemented—unverified**, **Verified**,
@@ -3515,17 +3515,53 @@ admins` with `404` instead of `401`, proving the documented API route was
   integration test, so its first Red-Green sequence is **unverified**; do not
   describe that part as TDD. The backend e2e suite passed 74/74 when rerun with
   loopback permission; the first sandbox attempt failed at socket bind with
-  `EPERM`, not a product assertion. A full backend/e2e rerun after the latest
-  tracker edit remains pending.
-- **Current uncommitted scope:** `backend/src/http/rate-limit-storage.ts`,
+  `EPERM`, not a product assertion. The latest full backend/e2e rerun passed;
+  see the verification checkpoint below.
+- **P7 implementation files at this checkpoint:**
   auth/events/bookings module wiring, `backend/src/http/rate-limit-storage.spec.ts`,
   `backend/test/events.discovery.rate-limit.e2e-spec.ts`,
   `backend/test/rate-limit.persistence.integration-spec.ts`, Prisma schema and
   migration, Prisma connection-pool bounds, both `vercel.json` files,
   `.github/workflows/production-migration.yml`, and backend/frontend
   `package.json` runtime declarations. Review `git status`
-  before continuing. Do not push the branch until the complete worktree is
+  at the checkpoint. Do not merge the branch until the complete worktree is
   Green and the P7 documentation/checkpoint is synchronized.
+- **Audit synchronization review (2026-12-13):** static review confirmed the
+  existing Vercel/Neon runbook, SPA/API configuration, guarded migration and
+  admin-bootstrap workflows, and local PostgreSQL-backed shared limiter are
+  present. The security and project audits had stale Phase 6 statements saying
+  shared limiting and deployment preparation were absent; those summaries are
+  corrected to distinguish locally verified configuration from unverified
+  cloud operations. The runbook's deep-link smoke-check listed `/sign-in`,
+  which does not exist in `frontend/src/App.tsx`; corrected it to `/login`.
+  Current Vercel NestJS guidance auto-detects/builds the Nest app, so the
+  runbook now says to disable the manual Build Command override instead of
+  leaving a `None` override that could skip the build. It also states that
+  GitHub `main` must receive the reviewed P7 changes before deployment. Owner
+  and hosting decisions are unchanged. This is a documentation consistency
+  change: no behavior Red-Green test applies.
+  Verification: `git diff --check`; compared route paths, environment variable
+  names, workflows, and test counts against the current files and prior P7
+  verification recorded below. The status remains **In progress** because
+  hosted deployment and release gates have not been performed.
+- **Latest HTTP verification (2026-12-13):** reran
+  `pnpm --filter @event-booking/backend test:e2e` after the P7 client-IP
+  tracker changes; all 11 test files and 74 tests passed. This verifies the
+  local HTTP suite, including the Vercel header tracking case, not live Vercel
+  IP forwarding or production behavior.
+- **Assessment audit and latest verification (2026-12-13):** compared the full
+  four-page supplied PDF with the current requirements, code, tests, README,
+  and repository evidence. The documented product/API/UI requirements are
+  implemented at their stated local boundaries; assessment submission gaps
+  remain for original AI exports, owner reflection, a separately packaged test
+  report, and receipt-date provenance; screenshots are now included. Fresh commands
+  passed: `pnpm test` (backend 79, frontend 103), `pnpm test:e2e` (74),
+  `pnpm --filter @event-booking/backend test:postgres` (29), `pnpm lint`,
+  `pnpm typecheck`, and `pnpm build`. The PostgreSQL command reported no
+  pending migrations. This does not verify hosted deployment or create missing
+  assessment artifacts. The assessment handover remains for P8-01; P7-01 is
+  still in progress pending hosted operator checks and integration into
+  `main`.
 - **TDD evidence — frontend API origin:** acceptance criterion is that a
   configured public API origin receives all browser API calls while local
   default requests remain root-relative. Red: with

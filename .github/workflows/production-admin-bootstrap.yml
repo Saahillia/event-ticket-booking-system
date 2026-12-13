@@ -1,0 +1,51 @@
+name: Provision production administrator
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Confirm the reviewed main commit and admin provisioning
+        required: true
+        type: choice
+        options:
+          - I approve production admin provisioning
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-admin-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'I approve production admin provisioning'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL_MIGRATION }}
+      INITIAL_ADMIN_EMAIL: ${{ secrets.INITIAL_ADMIN_EMAIL }}
+      INITIAL_ADMIN_PASSWORD: ${{ secrets.INITIAL_ADMIN_PASSWORD }}
+    steps:
+      - name: Check out reviewed main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+
+      - name: Activate the repository pnpm version
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.24.0 --activate
+
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm --filter @event-booking/backend prisma:generate
+
+      - name: Provision administrator without printing credentials
+        run: pnpm --filter @event-booking/backend exec tsx prisma/seed.ts

@@ -5,20 +5,22 @@
 ## Latest verification snapshot (2026-12-13)
 
 P7 deployment-readiness is in progress on `feature/p7-vercel-readiness`. The
-owner selected Neon; since Neon has no Mumbai region, the closest available
-region is Singapore (`aws-ap-southeast-1`), paired with Vercel `sin1`. The
-owner selected Neon PostgreSQL for shared rate limits and will configure Vercel
-manually. Frontend API-origin configuration and a PostgreSQL-backed shared
-limiter are implemented locally; the isolated PostgreSQL suite applied the
-new migration and passed 29 tests. Frontend tests (103), typecheck, lint, and
-build passed. Vercel config and production setup instructions are still being
-completed. No Vercel project, hosted database, production secrets, live
-deployment, backup/restore drill, or production smoke test exists yet. See P7-01
-for the detailed checkpoint, TDD evidence gap, current uncommitted files, and
-remaining operator steps. This local branch is not pushed.
+owner selected Neon Singapore (`aws-ap-southeast-1`) paired with Vercel
+Singapore (`sin1`), Neon PostgreSQL for shared rate limits, and manual Vercel
+dashboard setup. Frontend API-origin configuration, a PostgreSQL-backed shared
+limiter, Vercel project configuration, and migration/admin-bootstrap workflows
+are prepared locally. Fresh verification passed `pnpm test` (backend 79,
+frontend 103), `pnpm test:e2e` (74), the guarded PostgreSQL suite (29),
+`pnpm lint`, `pnpm typecheck`, and `pnpm build`. The PostgreSQL suite found no
+pending migrations after applying the limiter migration. No Vercel project,
+hosted database, production secrets, live deployment, backup/restore drill, or
+production smoke test exists yet.
+The project is not ready for public production deployment. See P7-01 and the
+Vercel/Neon runbook for the local evidence, outstanding checks, and operator
+steps. P7 is not merged into `main` yet.
 
 This snapshot supersedes earlier test counts recorded below for the current
-Phase 6 worktree. `pnpm install --frozen-lockfile` passed. `pnpm test` passed:
+P7 worktree. `pnpm install --frozen-lockfile` passed. `pnpm test` passed:
 backend unit tests 78/78 and
 frontend tests 102/102. `pnpm test:e2e` passed 74/74. The guarded PostgreSQL
 suite passed 28/28, including the archived-event stable pagination check.

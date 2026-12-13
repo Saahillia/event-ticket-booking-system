@@ -9,16 +9,26 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { RolesGuard } from './guards/roles.guard.js';
 import { createJwtOptions } from './jwt-config.js';
 import { getAuthRateLimitConfig } from './auth-rate-limit.config.js';
+import { PrismaModule } from '../prisma/prisma.module.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  createRateLimitStorage,
+  getRateLimitTracker,
+} from '../http/rate-limit-storage.js';
 
 @Module({
   imports: [
     UsersModule,
     ThrottlerModule.forRootAsync({
-      useFactory: () => {
+      imports: [PrismaModule],
+      inject: [PrismaService],
+      useFactory: (prisma: PrismaService) => {
         const { register } = getAuthRateLimitConfig();
         return {
           throttlers: [{ limit: register.limit, ttl: register.ttlMs }],
           errorMessage: 'Too many requests. Please try again later.',
+          storage: createRateLimitStorage(prisma),
+          getTracker: getRateLimitTracker,
         };
       },
     }),
