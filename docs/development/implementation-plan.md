@@ -3605,9 +3605,32 @@ admins` with `404` instead of `401`, proving the documented API route was
   before Nest compilation; `pnpm build` passed for both workspace applications.
   This is a build-pipeline correction, not a business-behavior change, so no
   behavioral Red-Green test applies; the supplied hosted build is the observed
-  failure evidence. No test suite, migration, hosted DB connection, or live
-  health check was run for this correction. The fix still needs to be pushed,
-  merged, and redeployed before hosted build success can be claimed.
+  failure evidence. PR #5 merged the fix into `main` as
+  `336336e0f8aef006dd329486858ac04163f44787`.
+- **Helmet import build follow-up (2026-12-13):** The next Vercel build on
+  `main` generated Prisma Client, then failed with TS2349 at
+  `backend/src/http/security-config.ts:33`: Helmet's imported value was
+  resolved as a non-callable module namespace. The agreed scope is only that
+  import; preserve all existing CSP, CORS, and middleware options. The
+  solution is an explicit `default` import from Helmet 9, which identifies
+  the callable ESM export without changing HTTP behavior, API contracts, or
+  dependencies. Alternatives such as changing Helmet versions or compiler
+  module settings would widen the change and risk unrelated module behavior.
+  Security boundary review: the middleware still protects API responses and
+  permits only the configured exact SPA origin; the existing HTTP test checks
+  that CSP headers are present. No database, secrets, or migration behavior is
+  involved. Rollback is reverting this one import line. The plan summary was
+  presented before the source edit; this entry records it alongside the
+  verification evidence. Red evidence is the user-provided hosted compiler
+  failure only; local build/typecheck passed before the edit, so no local Red
+  or behavioral TDD sequence is claimed. After the edit,
+  `pnpm --filter @event-booking/backend run build` passed and generated Prisma
+  Client before Nest compilation. The focused command
+  `pnpm --filter @event-booking/backend exec vitest run --config
+  ./vitest.config.e2e.ts test/app.e2e-spec.ts -t 'sets restrictive browser
+  security headers on API responses'` passed (1 selected test). A new hosted
+  deployment is needed to verify Vercel's compiler context; no migration,
+  hosted database connection, or live health check was run.
 - **TDD evidence — frontend API origin:** acceptance criterion is that a
   configured public API origin receives all browser API calls while local
   default requests remain root-relative. Red: with

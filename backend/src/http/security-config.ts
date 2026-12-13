@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import helmet from 'helmet';
+import { default as helmet } from 'helmet';
 
 const DEFAULT_WEB_ORIGIN = 'http://localhost:5173';
 
