@@ -418,8 +418,9 @@ tool identity in the required co-author trailer.
 - **Test report:** not delivered. The latest exact command results are recorded
   above and in [current status](docs/development/current-status.md); produce a
   final report only after the release checks pass.
-- **Repository link:** public visibility and an assessment-ready `main` branch
-  are pending GitHub metadata readback after the visibility change.
+- **Repository link:** [public GitHub repository](https://github.com/Saahillia/event-ticket-booking-system);
+  GitHub metadata readback confirmed `PUBLIC` visibility and `main` as default
+  branch on 2026-12-13.
 - **Deployment:** no Vercel project or live URL exists yet; see the blockers
   above and [P7-01](docs/development/implementation-plan.md).
 - **Local setup:** instructions are in [Run it on a new computer](#run-it-on-a-new-computer).

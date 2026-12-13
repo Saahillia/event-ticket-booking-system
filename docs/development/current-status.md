@@ -29,10 +29,10 @@ planned functionality. It contains no local environment values or credentials.
 
 ## Current phase
 
-**P0-04 repository visibility and reuse terms are in progress on
-`docs/phase-0-repo-visibility`**, based on merged `main`. The owner selected a
-public repository and all-rights-reserved notice. Publication and metadata
-readback are pending. P6 is merged into `main`; its CI passed all workflow
+**P0-04 repository visibility and reuse terms are verified on `main`.** The
+owner selected a public repository and all-rights-reserved notice; GitHub
+readback confirmed `PUBLIC` visibility and `main` as default branch on
+2026-12-13. P6 is merged into `main`; its CI passed all workflow
 steps in run `48992705590`, while deliberate-failure workflow verification
 remains open. P6-01 includes API security headers and exact-origin CORS, safe
 unexpected-error responses, redacted request logging/IDs, HTTP timeouts,
