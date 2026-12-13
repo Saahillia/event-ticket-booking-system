@@ -301,18 +301,17 @@ No current GitHub Actions result, full browser-to-API-to-database journey,
 production smoke test, or final assessment test report is available. These
 results are a status snapshot, **not** the final assessment test report.
 
-## Deployment status: Vercel work is planned, not ready
+## Deployment status: Vercel readiness work is in progress
 
-Per the user's sequence, return to the Vercel phase after the current code,
-documentation, and GitHub branch verification are complete. No deployment
-configuration or public resource has been created in this phase.
+The owner selected Vercel after the code, documentation, and GitHub branch
+work. Deployment preparation is now the active phase. No Vercel project,
+production database, or live URL has been created or verified yet.
 
 Vercel documents separate project roots for monorepos and a NestJS deployment
 as a function ([monorepos](https://vercel.com/docs/monorepos),
 [NestJS on Vercel](https://vercel.com/kb/guide/ship-a-nestjs-app-on-vercel)).
-This repository has no Vercel project configuration yet. The browser currently
-calls relative `/api/...` paths and the Vite proxy exists only for local
-development. A Vercel frontend project and a separately hosted API function
+The browser currently calls relative `/api/...` paths and the Vite proxy exists
+only for local development. A Vercel frontend project and a separately hosted API function
 therefore need an explicit production `/api` rewrite or a reviewed configurable
 API origin before browser-to-API traffic can work.
 
@@ -342,8 +341,16 @@ Before any public deployment, resolve and verify all of the following:
   services before promoting a public production deployment.
 
 No deployment URL or live application is claimed. Vercel can host the web/API
-compute, but PostgreSQL remains an external managed service, and this
-repository's current release gates are not green.
+compute, but PostgreSQL remains an external managed service. This checklist is
+not evidence of a live deployment; production provider and operations gates
+must be completed before public production exposure.
+
+## Source reuse and copyright
+
+Original project materials are © 2026 Saahil Lia, all rights reserved. No
+open-source license is granted. Third-party assets retain their own license
+and attribution terms. The repository is public for recruiter review; GitHub's
+platform terms govern repository viewing and forking. See [LICENSE](LICENSE).
 
 ## Engineering approach
 
@@ -411,8 +418,8 @@ tool identity in the required co-author trailer.
 - **Test report:** not delivered. The latest exact command results are recorded
   above and in [current status](docs/development/current-status.md); produce a
   final report only after the release checks pass.
-- **Repository link:** the configured GitHub remote exists, but public
-  visibility and an assessment-ready `main` branch have not been verified.
+- **Repository link:** public visibility and an assessment-ready `main` branch
+  are pending GitHub metadata readback after the visibility change.
 - **Deployment:** no Vercel project or live URL exists yet; see the blockers
   above and [P7-01](docs/development/implementation-plan.md).
 - **Local setup:** instructions are in [Run it on a new computer](#run-it-on-a-new-computer).
