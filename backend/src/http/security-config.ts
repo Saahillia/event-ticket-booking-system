@@ -1,10 +1,12 @@
 import { createRequire } from 'node:module';
+import type { RequestHandler } from 'express';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { default as Helmet } from 'helmet';
+import type { HelmetOptions } from 'helmet';
 
 const DEFAULT_WEB_ORIGIN = 'http://localhost:5173';
 const require = createRequire(import.meta.url);
-const helmet = require('helmet') as typeof Helmet;
+type HelmetFactory = (options?: Readonly<HelmetOptions>) => RequestHandler;
+const helmet = require('helmet') as HelmetFactory;
 
 export function getAllowedWebOrigin(value = process.env.WEB_ORIGIN): string {
   const origin = value ?? DEFAULT_WEB_ORIGIN;
