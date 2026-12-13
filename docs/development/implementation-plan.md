@@ -3483,6 +3483,49 @@ admins` with `404` instead of `401`, proving the documented API route was
   region and runtime references: Vercel [NestJS on Vercel](https://vercel.com/docs/frameworks/backend/nestjs),
   [function regions](https://vercel.com/docs/functions/configuring-functions/region),
   and [Neon regions](https://neon.com/docs/introduction/regions).
+- **Progress checkpoint (2026-12-13, branch `feature/p7-vercel-readiness`):**
+  owner decisions recorded: Neon Singapore (`aws-ap-southeast-1`) because Neon
+  does not offer Mumbai; Vercel Functions in Singapore (`sin1`); Neon
+  PostgreSQL for shared counters; Vercel dashboard setup by the owner. Local
+  Red commits are `8b13044` (frontend API-origin acceptance) and `2d0d25d`
+  (production store selection); Green frontend commit is `c00e762`. These
+  commits are local and not pushed. The frontend API-origin helper is in place
+  and all frontend API clients use it. The Nest throttler uses an atomic
+  PostgreSQL counter when `RATE_LIMIT_STORAGE=postgres`, requires that mode in
+  production, and uses Vercel's overwritten `x-vercel-forwarded-for` header
+  rather than trusting arbitrary forwarded headers. Prisma migration
+  `20261213090000_shared_rate_limit_counters` is present; both app projects
+  have Vercel configuration, SPA fallback, and Node 24 engine declarations.
+  A manual, main-only migration workflow requiring a protected `production`
+  GitHub environment is present in `.github/workflows/production-migration.yml`.
+  Dashboard guidance was
+  given for the API project (`backend`, NestJS, `pnpm run build`, default
+  output/install, Node 24, `sin1`); no Vercel project was created.
+- **Verification checkpoint:** frontend focused Red failed because it sent a
+  relative `/api/events?...` URL; Green focused test passed with the configured
+  origin. `pnpm --filter @event-booking/frontend test` passed 103 tests;
+  frontend typecheck, lint, and build passed. Production-store selection Red
+  observed `ThrottlerStorageService` instead of a shared PostgreSQL store;
+  Green config test passed. Vercel client-IP Red observed the second distinct
+  client incorrectly receive 429; Green focused HTTP test passed. Backend
+  typecheck and lint passed after these changes. `pnpm --filter
+  @event-booking/backend test:postgres` applied both migrations and passed 29
+  PostgreSQL tests, including the shared counter concurrency/expiry test. The
+  database-backed counter implementation was written before its PostgreSQL
+  integration test, so its first Red-Green sequence is **unverified**; do not
+  describe that part as TDD. The backend e2e suite passed 74/74 when rerun with
+  loopback permission; the first sandbox attempt failed at socket bind with
+  `EPERM`, not a product assertion. A full backend/e2e rerun after the latest
+  tracker edit remains pending.
+- **Current uncommitted scope:** `backend/src/http/rate-limit-storage.ts`,
+  auth/events/bookings module wiring, `backend/src/http/rate-limit-storage.spec.ts`,
+  `backend/test/events.discovery.rate-limit.e2e-spec.ts`,
+  `backend/test/rate-limit.persistence.integration-spec.ts`, Prisma schema and
+  migration, Prisma connection-pool bounds, both `vercel.json` files,
+  `.github/workflows/production-migration.yml`, and backend/frontend
+  `package.json` runtime declarations. Review `git status`
+  before continuing. Do not push the branch until the complete worktree is
+  Green and the P7 documentation/checkpoint is synchronized.
 - **TDD evidence — frontend API origin:** acceptance criterion is that a
   configured public API origin receives all browser API calls while local
   default requests remain root-relative. Red: with

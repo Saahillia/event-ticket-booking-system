@@ -4,6 +4,19 @@
 
 ## Latest verification snapshot (2026-12-13)
 
+P7 deployment-readiness is in progress on `feature/p7-vercel-readiness`. The
+owner selected Neon; since Neon has no Mumbai region, the closest available
+region is Singapore (`aws-ap-southeast-1`), paired with Vercel `sin1`. The
+owner selected Neon PostgreSQL for shared rate limits and will configure Vercel
+manually. Frontend API-origin configuration and a PostgreSQL-backed shared
+limiter are implemented locally; the isolated PostgreSQL suite applied the
+new migration and passed 29 tests. Frontend tests (103), typecheck, lint, and
+build passed. Vercel config and production setup instructions are still being
+completed. No Vercel project, hosted database, production secrets, live
+deployment, backup/restore drill, or production smoke test exists yet. See P7-01
+for the detailed checkpoint, TDD evidence gap, current uncommitted files, and
+remaining operator steps. This local branch is not pushed.
+
 This snapshot supersedes earlier test counts recorded below for the current
 Phase 6 worktree. `pnpm install --frozen-lockfile` passed. `pnpm test` passed:
 backend unit tests 78/78 and
