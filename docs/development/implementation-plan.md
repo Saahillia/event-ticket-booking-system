@@ -365,9 +365,26 @@ the original plan after the implementation and represent it as pre-planning.
 
 ### P0-04 — Repository visibility and license decision
 
-- **Status:** Blocked
-- **Block reason:** Awaiting copyright-holder name and repository visibility
-  choice.
+- **Status:** In progress
+- **Owner decision:** The owner selected a public GitHub repository and
+  approved the notice `© Saahil Lia, all rights reserved`, including public
+  exposure of the email already present in README and Git history. No
+  open-source reuse license is granted for original project materials.
+- **Plan (2026-12-13):** Update the root notice, README reuse terms and delivery
+  status, this card, and the audit/status records. Keep third-party media
+  attributions and their licenses intact. Then run whitespace/format and
+  tracked-secret-path checks, inspect the complete diff, publish the existing
+  repository through GitHub's visibility setting, and verify the public
+  visibility and default branch. No product behavior or history rewrite is in
+  scope. This documentation/repository-metadata slice has no meaningful
+  behavior Red-Green test; verification is documentation consistency and
+  GitHub metadata readback. Alternatives considered: keep private and submit a
+  bundle, or add a permissive open-source license. The owner chose public
+  access and all-rights-reserved terms. GitHub's platform terms still govern
+  viewing/forking; the notice does not disable those functions. Risk is
+  publication of the existing source and README contact email, explicitly
+  accepted by the owner. Rollback is to change repository visibility back to
+  private; that cannot retract copies made while public.
 - **Outcome:** make the project's reuse terms and assessment sharing method
   deliberate and truthful.
 - **UI:** no product UI.
@@ -380,6 +397,8 @@ the original plan after the implementation and represent it as pre-planning.
 - **Verification/done:** correct root license/notice (if selected), README
   terms, repository visibility, and assessment delivery option agree; no
   placeholder copyright owner remains.
+- **Changed files/evidence:** pending implementation and GitHub visibility
+  readback.
 - **Reference:** [GitHub licensing guidance](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository).
 
 ### P1-01 — PostgreSQL and Prisma persistence foundation

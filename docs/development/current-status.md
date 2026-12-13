@@ -29,14 +29,16 @@ planned functionality. It contains no local environment values or credentials.
 
 ## Current phase
 
-**P6 is in progress on `feature/phase-6-ci`**, created from pushed P5 commit
-`a088374`. P6-01 includes API security headers and exact-origin CORS, safe
+**P0-04 repository visibility and reuse terms are in progress on
+`docs/phase-0-repo-visibility`**, based on merged `main`. The owner selected a
+public repository and all-rights-reserved notice. Publication and metadata
+readback are pending. P6 is merged into `main`; its CI passed all workflow
+steps in run `48992705590`, while deliberate-failure workflow verification
+remains open. P6-01 includes API security headers and exact-origin CORS, safe
 unexpected-error responses, redacted request logging/IDs, HTTP timeouts,
 schema-aware readiness, and a guarded local development runner. P4-02 is
 carried into this checkout. P6-04's archived-event endpoint/history and refresh
-states pass HTTP (74), PostgreSQL (28), and UI tests. P6-02's local checks and
-dependency audit pass, and remote run `48992705590` passed all workflow steps.
-Deliberate-failure workflow verification is still open. Production TLS/proxy, DB
+states pass HTTP (74), PostgreSQL (28), and UI tests. Production TLS/proxy, DB
 roles, shared rate-limit storage, deployment routing, and complete browser
 journeys remain open.
 
