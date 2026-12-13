@@ -365,7 +365,7 @@ the original plan after the implementation and represent it as pre-planning.
 
 ### P0-04 — Repository visibility and license decision
 
-- **Status:** In progress
+- **Status:** Verified
 - **Owner decision:** The owner selected a public GitHub repository and
   approved the notice `© Saahil Lia, all rights reserved`, including public
   exposure of the email already present in README and Git history. No
@@ -397,8 +397,14 @@ the original plan after the implementation and represent it as pre-planning.
 - **Verification/done:** correct root license/notice (if selected), README
   terms, repository visibility, and assessment delivery option agree; no
   placeholder copyright owner remains.
-- **Changed files/evidence:** pending implementation and GitHub visibility
-  readback.
+- **Changed files/evidence:** `LICENSE`, `README.md`,
+  `docs/development/current-status.md`, and this card; repository audit aligned
+  in `docs/development/project-audit.md`. PR #2 merged as recorded on `main`;
+  both Quality and PostgreSQL integration runs passed and GitGuardian passed.
+  GitHub API/readback on 2026-12-13 confirmed `visibility=PUBLIC`,
+  `default_branch=main`, URL
+  `https://github.com/Saahillia/event-ticket-booking-system`. `git diff --check`
+  passed. Tracked environment path scan found only `.env.example` templates.
 - **Reference:** [GitHub licensing guidance](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository).
 
 ### P1-01 — PostgreSQL and Prisma persistence foundation
